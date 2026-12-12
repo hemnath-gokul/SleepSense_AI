@@ -71,6 +71,13 @@ tests/                 pytest suite
 * `/generate_sleep_report` never fails on a missing key, quota, or API error:
   it falls back to a deterministic clinical summary and reports
   `source: "fallback"`.
+* Reports that mention electrical stimulation are never shown. New ones are
+  replaced by the fallback; the Java API, the legacy Node API and the web app
+  hide saved ones behind a notice without changing the stored record. The check
+  matches wording, not meaning: unusual phrasing, misspellings and other
+  languages can get through, and harmless text using the same words is hidden.
+  The pattern is copied in `report.py`, `ReportSafety.java` and both
+  `reportSafety` files; change all four together.
 
 ### Response fields
 
