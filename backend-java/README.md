@@ -116,8 +116,13 @@ MongoDB collections are unchanged: `users` (`name`, `email`, `password`,
 
 Only `ACTIVE` recordings are served, and only to their owner. `/files/create`
 accepts the caller's own pending upload, once. Analyses follow the same rule as
-their recording. Recordings have no public URL, and there is no download route
-yet.
+their recording.
+
+`GET /api/v1/recordings/{id}/file` returns the original file to its owner as an
+attachment with `Cache-Control: no-store`. Recordings have no public URL. Files
+are stored under random names and are never overwritten; a missing file, or
+anything that is not a regular file inside `UPLOAD_DIR`, returns `404`. Do not
+point `UPLOAD_DIR` at a folder that a web server publishes.
 
 **Upgrading:** recordings saved before these fields existed have no owner, so
 they are hidden from everyone until their ownership is reviewed. They are not
@@ -454,6 +459,7 @@ com.sleepsense
 - [x] `POST /api/v1/auth/token`
 - [x] `GET /api/v1/analyses?page=&size=` (paginated, owner-scoped)
 - [x] `GET /api/v1/analyses/{id}` (owner-scoped)
+- [x] `GET /api/v1/recordings/{id}/file` (owner-scoped download)
 - [x] `POST /api/v1/analyses` (multipart ingest through the ML service)
 - [x] Idempotent `files → analyses` backfill (lazy + optional startup scan)
 - [x] Method-level authorization and OpenAPI security scheme

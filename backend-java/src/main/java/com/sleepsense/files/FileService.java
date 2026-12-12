@@ -99,6 +99,14 @@ public class FileService {
         return new MessageResponse("File deleted successfully");
     }
 
+    /** Opens the caller's own saved recording; nothing on disk is touched before that check. */
+    public StoredFile open(ObjectId ownerId, String recordingId) {
+        FileDocument recording = files.findByIdAndOwnerIdAndStatus(
+                        parseId(recordingId, "File not found"), ownerId, RecordingStatus.ACTIVE)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "File not found"));
+        return uploadService.open(recording.getStorageKey());
+    }
+
     /** The caller's saved recordings, oldest first. */
     public List<FileResponse> listFor(ObjectId ownerId) {
         return files.findAllByOwnerIdAndStatusOrderByCreatedAtAscIdAsc(ownerId, RecordingStatus.ACTIVE)

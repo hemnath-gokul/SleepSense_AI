@@ -220,7 +220,7 @@ def load_recording(
     try:
         size = recording_path.stat().st_size
     except OSError as error:
-        raise FileNotFoundError(f"EEG file not found: {recording_path}") from error
+        raise FileNotFoundError(f"EEG file not found: {recording_path.name}") from error
     if size > active.max_bytes:
         raise LimitError(
             f"EEG file exceeds ML_MAX_UPLOAD_MB ({active.max_megabytes} MB)"

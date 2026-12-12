@@ -6,10 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -100,7 +103,8 @@ class RecordingOwnershipIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isUnauthorized());
         }
-        for (String route : List.of("/uploads/any.npy", "/api/v1/analyses", "/api/v1/analyses/" + id)) {
+        for (String route : List.of("/uploads/any.npy", "/api/v1/analyses", "/api/v1/analyses/" + id,
+                "/api/v1/recordings/" + id + "/file")) {
             mvc.perform(get(route)).andExpect(status().isUnauthorized());
         }
         mvc.perform(get("/health")).andExpect(status().isOk());
@@ -137,6 +141,7 @@ class RecordingOwnershipIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get("/api/v1/analyses/" + analysis).header("Authorization", bob.bearer()))
                 .andExpect(status().isNotFound());
+        download(bob, id).andExpect(status().isNotFound());
         ask(bob, "/files/delete", Map.of("fileId", id)).andExpect(status().isNotFound());
         ask(bob, "/files/delete", Map.of("userId", bob.id(), "fileId", id)).andExpect(status().isNotFound());
         ask(bob, "/files/delete", Map.of("userId", alice.id(), "fileId", id)).andExpect(status().isNotFound());
@@ -197,7 +202,8 @@ class RecordingOwnershipIntegrationTest {
         recording.setOwnerId(owner);
         recording.setStatus(status);
         recording.setStorageKey(UUID.randomUUID() + ".npy");
-        recording.setPath(UPLOADS.resolve("old.npy").toString());
+        Files.writeString(UPLOADS.resolve(recording.getStorageKey()), "Private");
+        recording.setPath(UPLOADS.resolve(recording.getStorageKey()).toString());
         recording.setReport("Private");
         recording = files.save(recording);
         String id = recording.getId().toHexString();
@@ -212,6 +218,8 @@ class RecordingOwnershipIntegrationTest {
         analysis = analyses.save(analysis);
 
         assertEquals(List.of(), recordingsOf(alice));
+        download(alice, id).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("File not found"));
         mvc.perform(post("/user/login").contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("email", alice.email(), "password", "secret123"))))
                 .andExpect(status().isOk())
@@ -227,6 +235,55 @@ class RecordingOwnershipIntegrationTest {
         }
         FileDocument kept = files.findById(recording.getId()).orElseThrow();
         assertEquals(owner, kept.getOwnerId(), "reading must never assign an owner");
+    }
+
+    @Test
+    void theOwnerDownloadsTheExactFileAsAPrivateAttachment() throws Exception {
+        String id = save(alice, upload(alice));
+
+        download(alice, id)
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(SampleRecording.npy().getBytes()))
+                .andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM))
+                .andExpect(header().longValue("Content-Length", SampleRecording.npy().getSize()))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"recording-" + id + ".npy\""))
+                .andExpect(header().stringValues("Cache-Control", "no-store"))
+                .andExpect(header().stringValues("X-Content-Type-Options", "nosniff"));
+    }
+
+    @Test
+    void aMissingFileOrBadIdIsNotFoundWithoutRevealingAPath() throws Exception {
+        String key = upload(alice);
+        String id = save(alice, key);
+        Files.delete(UPLOADS.resolve(key));
+
+        for (String requested : List.of(id, new ObjectId().toHexString(), "not-an-id", "..%2f..%2fsecret")) {
+            String body = download(alice, requested)
+                    .andExpect(result -> assertTrue(List.of(400, 404).contains(result.getResponse().getStatus())))
+                    .andReturn().getResponse().getContentAsString();
+            assertFalse(body.contains(UPLOADS.getFileName().toString()), body);
+        }
+        download(alice, id).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Recording file is unavailable"));
+    }
+
+    @Test
+    void responsesNeverContainServerPaths() throws Exception {
+        String id = save(alice, upload(alice));
+        String analysis = analysisOf(alice);
+        String folder = UPLOADS.getFileName().toString();
+        for (ResultActions response : List.of(
+                ask(alice, "/user/getUser", Map.of()),
+                mvc.perform(get("/api/v1/analyses").header("Authorization", alice.bearer())),
+                mvc.perform(get("/api/v1/analyses/" + analysis).header("Authorization", alice.bearer())),
+                mvc.perform(multipart("/upload").file(SampleRecording.npy()).header("Authorization", alice.bearer())),
+                create(alice, alice.id(), upload(alice)),
+                ask(alice, "/files/delete", Map.of("fileId", id)))) {
+            String body = response.andExpect(result ->
+                            assertTrue(result.getResponse().getStatus() < 300))
+                    .andReturn().getResponse().getContentAsString();
+            assertFalse(body.contains(folder), body);
+        }
     }
 
     @Test
@@ -262,6 +319,11 @@ class RecordingOwnershipIntegrationTest {
                         .header("Authorization", account.bearer()))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString()).get("storageKey").asText();
+    }
+
+    private ResultActions download(Account account, String id) throws Exception {
+        return mvc.perform(get(URI.create("/api/v1/recordings/" + id + "/file"))
+                .header("Authorization", account.bearer()));
     }
 
     private ResultActions create(Account account, String userId, String path) throws Exception {

@@ -109,6 +109,12 @@ def test_bundle_out_of_range_labels_are_rejected(tmp_path, config):
         load_recording(path, config.preprocess, trusted=True)
 
 
+def test_missing_recording_error_hides_the_server_path(tmp_path, config):
+    with pytest.raises(FileNotFoundError) as error:
+        load_recording(tmp_path / "gone.npy", config.preprocess)
+    assert str(error.value) == "EEG file not found: gone.npy"
+
+
 def test_unsupported_extension_is_rejected(tmp_path, config):
     path = tmp_path / "notes.txt"
     path.write_text("hello", encoding="utf-8")

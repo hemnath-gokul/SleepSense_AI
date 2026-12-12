@@ -297,7 +297,7 @@ async def _predict_payload(recording: Recording, page: int, page_size: int) -> d
         raise HTTPException(status_code=503, detail=str(error)) from error
     except Exception as error:
         logger.exception("prediction failed")
-        raise HTTPException(status_code=500, detail=f"prediction failed: {error}") from error
+        raise HTTPException(status_code=500, detail="prediction failed") from error
 
     page_predictions = result.predictions[start:end]
     page_probabilities = result.probabilities[start:end]

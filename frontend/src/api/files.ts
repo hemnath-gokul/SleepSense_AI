@@ -23,6 +23,15 @@ export const uploadRawEegFile = async (
   return data;
 };
 
+/** Fetched with the bearer token; recordings have no public URL. */
+export const fetchRecordingFile = async (id: string): Promise<Blob> => {
+  const { data } = await backendClient.get<Blob>(
+    `/api/v1/recordings/${encodeURIComponent(id)}/file`,
+    { responseType: "blob", timeout: 300000 }
+  );
+  return data;
+};
+
 export const createRecordingFile = async (
   payload: CreateFilePayload
 ): Promise<CreateFileResponse> => {

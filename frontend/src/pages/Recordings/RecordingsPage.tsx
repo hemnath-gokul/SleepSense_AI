@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatFullDate, formatRelative, formatTime } from "../../utils/date";
+import { isAxiosError } from "axios";
 import {
+  Download,
   FileText,
   FolderKanban,
   Search,
@@ -10,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { isNetworkError } from "../../api/client";
+import { fetchRecordingFile } from "../../api/files";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card, CardContent } from "../../components/ui/Card";
@@ -26,6 +29,7 @@ import {
   useDeleteRecording,
   useUserRecordings,
 } from "../../hooks/useUserRecordings";
+import { downloadErrorMessage, saveBlob } from "../../utils/download";
 import { extractFileName, parseSleepRating } from "../../utils/sleepStages";
 import { cn } from "../../utils/cn";
 
@@ -43,6 +47,7 @@ const RecordingsPage = () => {
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>("all");
   const [page, setPage] = useState(1);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const filteredRecordings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -87,6 +92,23 @@ const RecordingsPage = () => {
         title: "Delete failed",
         description: "Could not delete the selected recording.",
       });
+    }
+  };
+
+  const handleDownload = async (fileId: string, fileName: string) => {
+    setDownloadingId(fileId);
+    try {
+      saveBlob(await fetchRecordingFile(fileId), fileName);
+    } catch (err) {
+      toast({
+        variant: "error",
+        title: "Download failed",
+        description: downloadErrorMessage(
+          isAxiosError(err) ? err.response?.status : 0
+        ),
+      });
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -283,6 +305,16 @@ const RecordingsPage = () => {
                                 View Report
                               </Button>
                             </Link>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={downloadingId !== null}
+                              onClick={() => handleDownload(rec._id, fileName)}
+                              aria-label={`Download ${fileName}`}
+                              title="Download recording"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </Button>
                             <Button
                               variant="ghost"
                               size="icon"

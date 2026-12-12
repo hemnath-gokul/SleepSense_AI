@@ -418,7 +418,7 @@ class Predictor:
             return False, str(error)
         except Exception as error:  # pragma: no cover - defensive
             logger.exception("model backend failed to load")
-            return False, f"model backend failed to load: {error}"
+            return False, "model backend failed to load"
         if backend.kind in allowed_backends():
             return True, None
         if allow_fallback():
