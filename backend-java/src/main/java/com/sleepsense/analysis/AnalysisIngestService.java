@@ -1,6 +1,5 @@
 package com.sleepsense.analysis;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import com.sleepsense.analysis.dto.AnalysisDetailResponse;
@@ -13,10 +12,10 @@ import com.sleepsense.common.config.MlProperties;
 import com.sleepsense.common.error.ApiException;
 import com.sleepsense.files.FileDocument;
 import com.sleepsense.files.FileRepository;
+import com.sleepsense.files.RecordingDeletionService;
 import com.sleepsense.files.RecordingStatus;
 import com.sleepsense.files.StoredUpload;
 import com.sleepsense.files.UploadService;
-import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
 import org.bson.types.ObjectId;
 import org.slf4j.Logger;
@@ -43,6 +42,7 @@ public class AnalysisIngestService {
     private final FileRepository files;
     private final AnalysisRepository analyses;
     private final UploadService uploadService;
+    private final RecordingDeletionService deletions;
     private final MlClient mlClient;
     private final AnalysisMapper mapper;
     private final MlProperties mlProperties;
@@ -51,6 +51,7 @@ public class AnalysisIngestService {
                                  FileRepository files,
                                  AnalysisRepository analyses,
                                  UploadService uploadService,
+                                 RecordingDeletionService deletions,
                                  MlClient mlClient,
                                  AnalysisMapper mapper,
                                  MlProperties mlProperties) {
@@ -58,6 +59,7 @@ public class AnalysisIngestService {
         this.files = files;
         this.analyses = analyses;
         this.uploadService = uploadService;
+        this.deletions = deletions;
         this.mlClient = mlClient;
         this.mapper = mapper;
         this.mlProperties = mlProperties;
@@ -68,8 +70,9 @@ public class AnalysisIngestService {
         if (file == null || file.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "No file uploaded");
         }
-        UserDocument user = users.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
+        if (!users.existsById(id)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "User not found");
+        }
 
         StoredUpload upload = uploadService.store(file);
         boolean persisted = false;
@@ -83,13 +86,14 @@ public class AnalysisIngestService {
 
             String report = generateReport ? report(predictions) : "";
             FileDocument recording = saveRecording(id, upload, report, predictions);
-            link(user, recording.getId());
+            users.linkRecording(id, recording.getId());
 
             AnalysisDocument analysis = mapper.fromFile(
                     id, recording, AnalysisMapper.SOURCE_ML, modelVersion(health),
                     result.predictionMode(), result.inferenceBackend());
             AnalysisDocument saved = analyses.save(analysis);
             persisted = true;
+            deletions.discardIfDeleted(id, recording.getId());
             return mapper.toDetail(saved);
         } finally {
             if (!persisted) {
@@ -151,15 +155,6 @@ public class AnalysisIngestService {
         recording.setReport(report);
         recording.setPredictions(predictions);
         return files.save(recording);
-    }
-
-    private void link(UserDocument user, ObjectId fileId) {
-        List<ObjectId> ids = user.getFiles() == null
-                ? new ArrayList<>()
-                : new ArrayList<>(user.getFiles());
-        ids.add(fileId);
-        user.setFiles(ids);
-        users.save(user);
     }
 
     private static String modelVersion(MlHealthResponse health) {

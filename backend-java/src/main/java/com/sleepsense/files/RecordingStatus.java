@@ -10,6 +10,6 @@ public enum RecordingStatus {
     ACTIVE,
     /** Ownership could not be established. Kept, never served. */
     QUARANTINED,
-    /** Deletion has started. */
+    /** Its owner asked for deletion. Hidden, and removed by {@link RecordingDeletionService}. */
     DELETING
 }

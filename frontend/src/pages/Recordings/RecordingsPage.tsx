@@ -86,11 +86,14 @@ const RecordingsPage = () => {
         title: "Recording deleted",
         description: `${fileName} was removed from your workspace.`,
       });
-    } catch {
+    } catch (err) {
+      const started = isAxiosError(err) && err.response?.status === 503;
       toast({
         variant: "error",
-        title: "Delete failed",
-        description: "Could not delete the selected recording.",
+        title: started ? "Deletion not finished" : "Delete failed",
+        description: started
+          ? "The recording is hidden, but some of its data is not deleted yet."
+          : "Could not delete the selected recording.",
       });
     }
   };

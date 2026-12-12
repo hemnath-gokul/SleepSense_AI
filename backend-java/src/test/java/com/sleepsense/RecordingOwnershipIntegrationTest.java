@@ -26,6 +26,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sleepsense.analysis.AnalysisBackfillRunner;
 import com.sleepsense.analysis.AnalysisDocument;
 import com.sleepsense.analysis.AnalysisRepository;
+import com.sleepsense.files.DeletionRecoveryJob;
 import com.sleepsense.files.FileDocument;
 import com.sleepsense.files.FileRepository;
 import com.sleepsense.files.RecordingStatus;
@@ -127,6 +128,12 @@ class RecordingOwnershipIntegrationTest {
         ask(alice, "/files/delete", Map.of("userId", alice.id(), "fileId", id)).andExpect(status().isOk());
         assertEquals(List.of(), recordingsOf(alice));
         ask(alice, "/files/delete", Map.of("fileId", id)).andExpect(status().isNotFound());
+        download(alice, id).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/analyses").header("Authorization", alice.bearer()))
+                .andExpect(jsonPath("$.totalElements").value(0));
+        assertFalse(Files.exists(UPLOADS.resolve(key)));
+        assertFalse(files.existsById(new ObjectId(id)));
+        assertEquals(List.of(), users.findById(new ObjectId(alice.id())).orElseThrow().getFiles());
     }
 
     @Test
@@ -297,7 +304,8 @@ class RecordingOwnershipIntegrationTest {
     }
 
     @Test
-    void startupBackfillIsOffByDefault() {
+    void backgroundJobsAreOffByDefault() {
+        assertEquals(0, context.getBeanNamesForType(DeletionRecoveryJob.class).length);
         assertFalse(context.getBeanNamesForType(AnalysisBackfillRunner.class).length > 0);
     }
 

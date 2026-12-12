@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -96,10 +97,11 @@ class UserServiceTest {
 
         service(true).login(new LoginRequest("ada@example.com", "legacy"));
 
-        ArgumentCaptor<UserDocument> saved = ArgumentCaptor.forClass(UserDocument.class);
-        verify(users).save(saved.capture());
-        assertTrue(PasswordService.isBcrypt(saved.getValue().getPassword()));
-        assertTrue(encoder.matches("legacy", saved.getValue().getPassword()));
+        ArgumentCaptor<String> saved = ArgumentCaptor.forClass(String.class);
+        verify(users).updatePassword(eq(existing.getId()), saved.capture());
+        verify(users, never()).save(any());
+        assertTrue(PasswordService.isBcrypt(saved.getValue()));
+        assertTrue(encoder.matches("legacy", saved.getValue()));
     }
 
     @Test

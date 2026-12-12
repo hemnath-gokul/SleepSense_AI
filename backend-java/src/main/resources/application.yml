@@ -60,6 +60,8 @@ app:
     clock-skew-seconds: ${JWT_CLOCK_SKEW_SECONDS:30}
   analysis:
     backfill-on-startup: ${ANALYSIS_BACKFILL_ON_STARTUP:false}
+  deletion:
+    recovery-enabled: ${DELETION_RECOVERY_ENABLED:false}
   rate-limit:
     auth-capacity: ${AUTH_RATE_LIMIT:10}
     auth-refill-minutes: 1

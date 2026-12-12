@@ -50,7 +50,8 @@ class UploadControllerTest {
                 new AppProperties.RateLimit(10, 1, 20));
         UploadService uploadService = new UploadService(properties);
         mockMvc = MockMvcBuilders.standaloneSetup(new UploadController(
-                        new FileService(files, mock(UserRepository.class), uploadService)))
+                        new FileService(files, mock(UserRepository.class), uploadService,
+                                mock(RecordingDeletionService.class))))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

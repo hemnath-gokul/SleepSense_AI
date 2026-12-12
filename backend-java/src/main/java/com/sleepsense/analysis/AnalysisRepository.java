@@ -18,4 +18,8 @@ public interface AnalysisRepository extends MongoRepository<AnalysisDocument, Ob
     Optional<AnalysisDocument> findByUserIdAndRecordingId(ObjectId userId, ObjectId recordingId);
 
     boolean existsByUserIdAndRecordingId(ObjectId userId, ObjectId recordingId);
+
+    boolean existsByRecordingIdAndUserIdNot(ObjectId recordingId, ObjectId userId);
+
+    long deleteByUserIdAndRecordingId(ObjectId userId, ObjectId recordingId);
 }

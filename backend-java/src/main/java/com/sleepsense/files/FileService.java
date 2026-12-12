@@ -1,5 +1,6 @@
 package com.sleepsense.files;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -12,7 +13,6 @@ import com.sleepsense.files.dto.CreateFileResponse;
 import com.sleepsense.files.dto.DeleteFileRequest;
 import com.sleepsense.files.dto.FileResponse;
 import com.sleepsense.files.dto.UploadResponse;
-import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
@@ -29,11 +29,14 @@ public class FileService {
     private final FileRepository files;
     private final UserRepository users;
     private final UploadService uploadService;
+    private final RecordingDeletionService deletions;
 
-    public FileService(FileRepository files, UserRepository users, UploadService uploadService) {
+    public FileService(FileRepository files, UserRepository users, UploadService uploadService,
+                       RecordingDeletionService deletions) {
         this.files = files;
         this.users = users;
         this.uploadService = uploadService;
+        this.deletions = deletions;
     }
 
     /** Stores a recording and records its owner before anyone can refer to it. */
@@ -59,8 +62,9 @@ public class FileService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "All fields are required");
         }
         List<Integer> predictions = validPredictions(request.predictions());
-        UserDocument user = users.findById(ownerId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
+        if (!users.existsById(ownerId)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "User not found");
+        }
 
         // Unknown, already saved and someone else's uploads all get the same answer.
         if (files.claimPendingUpload(ownerId, request.path(), request.report(), request.sleepRating(),
@@ -71,12 +75,8 @@ public class FileService {
                 .findByOwnerIdAndStorageKeyAndStatus(ownerId, request.path(), RecordingStatus.ACTIVE)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "File not found"));
 
-        List<ObjectId> fileIds = user.getFiles() == null
-                ? new ArrayList<>()
-                : new ArrayList<>(user.getFiles());
-        fileIds.add(saved.getId());
-        user.setFiles(fileIds);
-        users.save(user);
+        users.linkRecording(ownerId, saved.getId());
+        deletions.discardIfDeleted(ownerId, saved.getId());
 
         return new CreateFileResponse("File uploaded successfully", FileResponse.from(saved));
     }
@@ -85,17 +85,7 @@ public class FileService {
         if (isMissing(request.fileId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "User ID and File ID are required");
         }
-        ObjectId fileId = parseId(request.fileId(), "File not found");
-        if (files.deleteByIdAndOwnerIdAndStatus(fileId, ownerId, RecordingStatus.ACTIVE) == 0) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "File not found");
-        }
-        users.findById(ownerId).filter(user -> user.getFiles() != null).ifPresent(user -> {
-            List<ObjectId> remaining = new ArrayList<>(user.getFiles());
-            if (remaining.removeIf(fileId::equals)) {
-                user.setFiles(remaining);
-                users.save(user);
-            }
-        });
+        deletions.delete(ownerId, parseId(request.fileId(), "File not found"));
         return new MessageResponse("File deleted successfully");
     }
 
@@ -104,7 +94,13 @@ public class FileService {
         FileDocument recording = files.findByIdAndOwnerIdAndStatus(
                         parseId(recordingId, "File not found"), ownerId, RecordingStatus.ACTIVE)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "File not found"));
-        return uploadService.open(recording.getStorageKey());
+        StoredFile file = uploadService.open(recording.getStorageKey());
+        // A deletion may have started between the check above and opening the file.
+        if (!files.existsByIdAndOwnerIdAndStatus(recording.getId(), ownerId, RecordingStatus.ACTIVE)) {
+            closeQuietly(file);
+            throw new ApiException(HttpStatus.NOT_FOUND, "File not found");
+        }
+        return file;
     }
 
     /** The caller's saved recordings, oldest first. */
@@ -119,6 +115,14 @@ public class FileService {
         return files.findActiveIdsByOwnerId(ownerId).stream()
                 .map(recording -> recording.getId().toHexString())
                 .toList();
+    }
+
+    private static void closeQuietly(StoredFile file) {
+        try {
+            file.content().close();
+        } catch (IOException ignored) {
+            // Nothing was sent, so there is nothing to report.
+        }
     }
 
     private static List<Integer> validPredictions(List<Integer> predictions) {

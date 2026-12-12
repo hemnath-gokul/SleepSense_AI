@@ -2,6 +2,7 @@ package com.sleepsense.files;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.abort;
@@ -128,7 +129,45 @@ class UploadServiceTest {
                 abort("This machine does not allow creating symbolic links");
             }
             assertUnavailable(key);
+            assertThrows(IOException.class, () -> service.delete(key));
+            assertTrue(Files.exists(target));
         }
+    }
+
+    @Test
+    void deletingIsRepeatableAndLimitedToStoredFiles() throws Exception {
+        String key = service.store(SampleRecording.npy()).storageKey();
+        service.delete(key);
+        service.delete(key);
+        assertFalse(Files.exists(uploads.resolve(key)));
+
+        Path outside = Files.writeString(root.resolve("secret.npy"), "secret");
+        String folder = UUID.randomUUID() + ".npy";
+        Files.createDirectory(uploads.resolve(folder));
+        for (String refused : List.of("../secret.npy", outside.toString(), "", folder)) {
+            assertThrows(IOException.class, () -> service.delete(refused), refused);
+        }
+        assertTrue(Files.exists(outside));
+        assertTrue(Files.exists(uploads.resolve(folder)));
+    }
+
+    @Test
+    void anUnreachableUploadDirectoryIsNotMistakenForADeletedFile() throws Exception {
+        Files.delete(uploads);
+
+        assertThrows(IOException.class, () -> service.delete(UUID.randomUUID() + ".npy"));
+    }
+
+    @Test
+    void recognisesOnlyPathsToItsOwnFile() {
+        String key = UUID.randomUUID() + ".npy";
+        assertTrue(service.isOwnFile(key, uploads.resolve(key).toString()));
+        assertTrue(service.isOwnFile(key, null));
+        for (String path : List.of(root.resolve(key).toString(), uploads.resolve("../" + key).toString(), key, "\0")) {
+            assertFalse(service.isOwnFile(key, path), path);
+        }
+        assertFalse(service.isOwnFile("../" + key, null));
+        assertFalse(service.isOwnFile(null, null));
     }
 
     private void assertUnavailable(String key) {

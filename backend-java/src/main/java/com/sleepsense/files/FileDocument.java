@@ -35,6 +35,12 @@ public class FileDocument {
     private String report;
     private List<Integer> predictions = new ArrayList<>();
     private String sleepRating;
+
+    /** Set only when the owner asks for deletion; nothing else may be removed. */
+    private Instant deletionRequestedAt;
+    /** Automatic retries so far, so a deletion that cannot finish is not retried forever. */
+    private Integer deletionAttempts;
+
     @CreatedDate
     private Instant createdAt;
     @LastModifiedDate
@@ -102,6 +108,22 @@ public class FileDocument {
 
     public void setSleepRating(String sleepRating) {
         this.sleepRating = sleepRating;
+    }
+
+    public Instant getDeletionRequestedAt() {
+        return deletionRequestedAt;
+    }
+
+    public void setDeletionRequestedAt(Instant deletionRequestedAt) {
+        this.deletionRequestedAt = deletionRequestedAt;
+    }
+
+    public Integer getDeletionAttempts() {
+        return deletionAttempts;
+    }
+
+    public void setDeletionAttempts(Integer deletionAttempts) {
+        this.deletionAttempts = deletionAttempts;
     }
 
     public Instant getCreatedAt() {

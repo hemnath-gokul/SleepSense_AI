@@ -57,6 +57,7 @@ All configuration is environment driven; no secrets are committed.
 | `JWT_TTL_SECONDS` | `3600` | Access-token lifetime, also returned as `expiresIn` |
 | `JWT_CLOCK_SKEW_SECONDS` | `30` | Allowed clock drift when validating `exp`/`nbf` |
 | `ANALYSIS_BACKFILL_ON_STARTUP` | `false` | Create missing `analyses` for owned recordings at boot |
+| `DELETION_RECOVERY_ENABLED` | `false` | Finish interrupted recording deletions in the background |
 | `MIGRATE_PLAINTEXT_PASSWORDS` | `false` | Re-hash legacy plaintext passwords on successful login |
 | `AUTH_RATE_LIMIT` | `10` | Login/register/token requests per client per minute (`0` disables) |
 | `UPLOAD_RATE_LIMIT` | `20` | Uploads and v1 ingests per client per minute (`0` disables) |
@@ -123,6 +124,24 @@ attachment with `Cache-Control: no-store`. Recordings have no public URL. Files
 are stored under random names and are never overwritten; a missing file, or
 anything that is not a regular file inside `UPLOAD_DIR`, returns `404`. Do not
 point `UPLOAD_DIR` at a folder that a web server publishes.
+
+### Deleting a recording
+
+`POST /files/delete` first marks the recording `DELETING`, which hides it and its
+analysis and erases its report. It then removes the file, the analysis, the
+user's reference and, last, the record. Every step can be repeated.
+
+| Result | Meaning |
+| --- | --- |
+| `200` | Everything was removed |
+| `404` | Not the caller's recording, or already deleted |
+| `409` | Another record or user refers to it, or its path is outside `UPLOAD_DIR`. Nothing is removed |
+| `503` | Hidden, but a step failed. Send the request again |
+
+With `DELETION_RECOVERY_ENABLED=true`, a job retries interrupted deletions every
+10 minutes: up to 50 recordings per run and 5 attempts each. It only touches
+deletions an owner started. After 5 attempts it logs an error and leaves the
+recording hidden for a manual check.
 
 **Upgrading:** recordings saved before these fields existed have no owner, so
 they are hidden from everyone until their ownership is reviewed. They are not

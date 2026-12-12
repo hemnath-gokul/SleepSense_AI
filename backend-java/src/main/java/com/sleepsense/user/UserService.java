@@ -71,7 +71,7 @@ public class UserService {
 
         if (passwords.shouldMigrate(user.getPassword())) {
             user.setPassword(passwords.encode(request.password()));
-            users.save(user);
+            users.updatePassword(user.getId(), user.getPassword());
         }
 
         return user;

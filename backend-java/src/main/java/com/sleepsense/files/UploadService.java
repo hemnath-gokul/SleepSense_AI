@@ -7,7 +7,9 @@ import java.nio.channels.Channels;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
@@ -110,6 +112,39 @@ public class UploadService {
             log.warn("Could not open a stored recording: {}", error.getClass().getSimpleName());
             throw unavailable();
         }
+    }
+
+    /** Whether this key and recorded path both name one file directly inside the upload directory. */
+    public boolean isOwnFile(String storageKey, String recordedPath) {
+        if (storageKey == null || !STORAGE_KEY.matcher(storageKey).matches()) {
+            return false;
+        }
+        try {
+            return recordedPath == null || Paths.get(recordedPath).toAbsolutePath().normalize()
+                    .equals(uploadDirectory.resolve(storageKey));
+        } catch (InvalidPathException error) {
+            return false;
+        }
+    }
+
+    /**
+     * Removes a stored recording. A file that is already gone is not an error,
+     * so this can be repeated; a missing upload directory is, because the files
+     * may only be temporarily out of reach.
+     */
+    public void delete(String storageKey) throws IOException {
+        if (!isOwnFile(storageKey, null)) {
+            throw new IOException("Not a stored recording name");
+        }
+        Path target = uploadDirectory.toRealPath().resolve(storageKey);
+        try {
+            if (!Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isRegularFile()) {
+                throw new IOException("Not a regular file");
+            }
+        } catch (NoSuchFileException alreadyGone) {
+            return;
+        }
+        Files.deleteIfExists(target);
     }
 
     private static ApiException unavailable() {

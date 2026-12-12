@@ -50,7 +50,8 @@ export const useDeleteRecording = () => {
       if (!user?._id) throw new Error("Not authenticated");
       return deleteRecordingFile({ userId: user._id, fileId });
     },
-    onSuccess: () => {
+    // Also after a failure: a deletion that started hides the recording at once.
+    onSettled: () => {
       queryClient.invalidateQueries({
         queryKey: userRecordingsQueryKey(user?._id),
       });

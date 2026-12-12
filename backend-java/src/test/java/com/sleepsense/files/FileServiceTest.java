@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,7 +14,6 @@ import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -21,9 +21,7 @@ import java.util.Optional;
 import com.sleepsense.common.config.AppProperties;
 import com.sleepsense.common.error.ApiException;
 import com.sleepsense.files.dto.CreateFileRequest;
-import com.sleepsense.files.dto.DeleteFileRequest;
 import com.sleepsense.support.SampleRecording;
-import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,17 +39,15 @@ class FileServiceTest {
     private final ObjectId fileId = new ObjectId();
     private FileRepository files;
     private UserRepository users;
-    private UserDocument user;
+    private RecordingDeletionService deletions;
     private FileService service;
 
     @BeforeEach
     void setUp() {
         files = mock(FileRepository.class);
         users = mock(UserRepository.class);
-        user = new UserDocument();
-        user.setId(userId);
-        user.setFiles(new ArrayList<>());
-        when(users.findById(userId)).thenReturn(Optional.of(user));
+        deletions = mock(RecordingDeletionService.class);
+        when(users.existsById(userId)).thenReturn(true);
         when(files.save(any())).thenAnswer(call -> {
             FileDocument saved = call.getArgument(0);
             saved.setId(fileId);
@@ -59,7 +55,7 @@ class FileServiceTest {
         });
         AppProperties properties = new AppProperties(
                 null, new AppProperties.Uploads(uploads.toString()), null, null);
-        service = new FileService(files, users, new UploadService(properties));
+        service = new FileService(files, users, new UploadService(properties), deletions);
     }
 
     @Test
@@ -101,7 +97,9 @@ class FileServiceTest {
                 null, "key.npy", "Report", "3.2", List.of(0, 2, 4)));
 
         assertEquals("key.npy", response.file().path());
-        assertEquals(List.of(fileId), user.getFiles());
+        var late = inOrder(users, deletions);
+        late.verify(users).linkRecording(userId, fileId);
+        late.verify(deletions).discardIfDeleted(userId, fileId);
     }
 
     @Test
@@ -110,28 +108,20 @@ class FileServiceTest {
                 new CreateFileRequest(null, "someone-elses.npy", "Report", null, null)));
 
         assertEquals(HttpStatus.NOT_FOUND, error.getStatus());
-        verify(users, never()).save(any());
+        verify(users, never()).linkRecording(any(), any());
     }
 
     @Test
-    void deleteRemovesOnlyTheOwnersActiveRecording() {
-        user.setFiles(new ArrayList<>(List.of(fileId)));
-        when(files.deleteByIdAndOwnerIdAndStatus(fileId, userId, RecordingStatus.ACTIVE)).thenReturn(1L);
+    void aDownloadIsRefusedWhenDeletionStartsWhileTheFileIsOpening() {
+        FileDocument saved = new FileDocument();
+        saved.setId(fileId);
+        saved.setStorageKey(service.upload(userId, SampleRecording.npy()).storageKey());
+        when(files.findByIdAndOwnerIdAndStatus(fileId, userId, RecordingStatus.ACTIVE)).thenReturn(Optional.of(saved));
+        when(files.existsByIdAndOwnerIdAndStatus(fileId, userId, RecordingStatus.ACTIVE)).thenReturn(false);
 
-        service.delete(userId, new DeleteFileRequest(null, fileId.toHexString()));
-
-        assertEquals(List.of(), user.getFiles());
-    }
-
-    @Test
-    void deleteIgnoresTheUsersFileListAsProofOfOwnership() {
-        user.setFiles(new ArrayList<>(List.of(fileId)));
-
-        ApiException error = assertThrows(ApiException.class, () -> service.delete(userId,
-                new DeleteFileRequest(null, fileId.toHexString())));
+        ApiException error = assertThrows(ApiException.class, () -> service.open(userId, fileId.toHexString()));
 
         assertEquals(HttpStatus.NOT_FOUND, error.getStatus());
-        verify(users, never()).save(any());
     }
 
     @Test

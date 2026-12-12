@@ -16,6 +16,7 @@ import java.util.Optional;
 
 import com.sleepsense.files.FileDocument;
 import com.sleepsense.files.FileRepository;
+import com.sleepsense.files.RecordingDeletionService;
 import com.sleepsense.files.RecordingStatus;
 import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
@@ -41,7 +42,8 @@ class AnalysisBackfillServiceTest {
         users = mock(UserRepository.class);
         files = mock(FileRepository.class);
         analyses = mock(AnalysisRepository.class);
-        service = new AnalysisBackfillService(users, files, analyses, new AnalysisMapper());
+        service = new AnalysisBackfillService(users, files, analyses, new AnalysisMapper(),
+                mock(RecordingDeletionService.class));
     }
 
     @Test

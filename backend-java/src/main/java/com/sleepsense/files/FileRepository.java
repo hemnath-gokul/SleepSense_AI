@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.bson.types.ObjectId;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.mongodb.repository.Query;
 import org.springframework.data.mongodb.repository.Update;
@@ -40,4 +41,34 @@ public interface FileRepository extends MongoRepository<FileDocument, ObjectId> 
     @Update("{ '$set': { 'status': 'ACTIVE', 'report': ?2, 'sleepRating': ?3, 'predictions': ?4, 'updatedAt': ?5 } }")
     long claimPendingUpload(ObjectId ownerId, String storageKey, String report, String sleepRating,
                             List<Integer> predictions, Instant updatedAt);
+
+    /**
+     * Commits to deleting the caller's recording. This one write hides it and
+     * erases its report, so nothing readable is left if a later step fails.
+     *
+     * @return 1 for the request that started the deletion, otherwise 0
+     */
+    @Query("{ '_id': ?0, 'ownerId': ?1, 'status': 'ACTIVE' }")
+    @Update("{ '$set': { 'status': 'DELETING', 'deletionRequestedAt': ?2, 'deletionAttempts': 0, 'updatedAt': ?2 }, "
+            + "'$unset': { 'report': '', 'predictions': '', 'sleepRating': '' } }")
+    long markDeleting(ObjectId id, ObjectId ownerId, Instant now);
+
+    @Query("{ '_id': ?0, 'ownerId': ?1, 'status': 'DELETING', 'deletionRequestedAt': { '$ne': null } }")
+    Optional<FileDocument> findStartedDeletion(ObjectId id, ObjectId ownerId);
+
+    @Query(value = "{ 'status': 'DELETING', 'deletionRequestedAt': { '$ne': null }, "
+            + "'deletionAttempts': { '$lt': ?0 }, 'updatedAt': { '$lt': ?1 } }", sort = "{ 'updatedAt': 1 }")
+    List<FileDocument> findInterruptedDeletions(int maxAttempts, Instant quietSince, Pageable limit);
+
+    /** Counts the attempt before it runs; only one worker can take each attempt. */
+    @Query("{ '_id': ?0, 'status': 'DELETING', 'deletionAttempts': ?1 }")
+    @Update("{ '$inc': { 'deletionAttempts': 1 }, '$set': { 'updatedAt': ?2 } }")
+    long claimDeletionAttempt(ObjectId id, int attemptsSoFar, Instant now);
+
+    /** Older records may hold only a path, so both fields are compared. */
+    @Query(value = "{ '_id': { '$ne': ?0 }, '$or': [ { 'storageKey': ?1 }, { 'path': { '$regex': ?2, '$options': 'i' } } ] }",
+            exists = true)
+    boolean existsAnotherWithFile(ObjectId id, String storageKey, String pathEndingWithKey);
+
+    boolean existsByIdAndStatusNot(ObjectId id, RecordingStatus status);
 }
