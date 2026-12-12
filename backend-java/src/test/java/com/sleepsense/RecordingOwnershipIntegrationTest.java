@@ -31,10 +31,12 @@ import com.sleepsense.files.FileDocument;
 import com.sleepsense.files.FileRepository;
 import com.sleepsense.files.RecordingStatus;
 import com.sleepsense.files.UnsavedUploadCleanupJob;
+import com.sleepsense.migration.OwnershipMigration;
 import com.sleepsense.support.SampleRecording;
 import com.sleepsense.support.TestMongo;
 import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
+import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +48,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -68,6 +71,7 @@ class RecordingOwnershipIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper mapper;
     @Autowired private ApplicationContext context;
+    @Autowired private MongoTemplate mongo;
     @Autowired private UserRepository users;
     @Autowired private FileRepository files;
     @Autowired private AnalysisRepository analyses;
@@ -305,7 +309,31 @@ class RecordingOwnershipIntegrationTest {
     }
 
     @Test
+    void aMigratedRecordingWorksForItsOwnerOnly() throws Exception {
+        String name = System.currentTimeMillis() + ".npy";
+        Files.write(UPLOADS.resolve(name), SampleRecording.npy().getBytes());
+        Document old = new Document("path", "/uploads/" + name).append("report", "Old").append("predictions", List.of(0, 2));
+        mongo.getCollection("files").insertOne(old);
+        ObjectId id = old.getObjectId("_id");
+        users.linkRecording(new ObjectId(alice.id()), id);
+        OwnershipMigration migration = new OwnershipMigration(mongo.getDb(), UPLOADS, List.of(), true);
+        Path backup = Files.createTempDirectory("sleepsense-backup-").resolve("files.jsonl");
+        migration.backup(backup);
+        assertEquals(List.of(), recordingsOf(alice));
+
+        migration.apply(migration.plan().id(), backup);
+
+        assertEquals(List.of(id.toHexString()), recordingsOf(alice));
+        download(alice, id.toHexString()).andExpect(status().isOk())
+                .andExpect(content().bytes(SampleRecording.npy().getBytes()));
+        download(bob, id.toHexString()).andExpect(status().isNotFound());
+        ask(alice, "/files/delete", Map.of("fileId", id.toHexString())).andExpect(status().isOk());
+        assertFalse(Files.exists(UPLOADS.resolve(name)));
+    }
+
+    @Test
     void backgroundJobsAreOffByDefault() {
+        assertEquals(0, context.getBeanNamesForType(OwnershipMigration.class).length);
         assertEquals(0, context.getBeanNamesForType(DeletionRecoveryJob.class).length);
         assertEquals(0, context.getBeanNamesForType(UnsavedUploadCleanupJob.class).length);
         assertFalse(context.getBeanNamesForType(AnalysisBackfillRunner.class).length > 0);

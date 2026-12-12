@@ -158,6 +158,40 @@ becomes `QUARANTINED` and its file is kept.
 they are hidden from everyone until their ownership is reviewed. They are not
 changed or deleted, and a user's `files[]` list is not treated as proof.
 
+### Migrating older recordings
+
+`OwnershipMigrationTool` is run by hand and never by the application. Stop the
+application first, and use the same `UPLOAD_DIR` it uses. Without a command, the
+tool only reads and reports.
+
+```powershell
+$env:MIGRATION_MONGO_URI = "mongodb://HOST:PORT/DATABASE"
+$tool = "-Dloader.main=com.sleepsense.migration.OwnershipMigrationTool", "-cp", "target/sleepsense-api-0.1.0.jar", "org.springframework.boot.loader.launch.PropertiesLauncher"
+java $tool dry-run --uploads=DIR --report=PRIVATE_DIR/report.tsv
+java $tool backup --uploads=DIR --backup=PRIVATE_DIR/files-backup.jsonl
+java $tool apply --uploads=DIR --backup=PRIVATE_DIR/files-backup.jsonl --approve=PLAN_ID
+java $tool rollback --uploads=DIR --approve=PLAN_ID
+```
+
+A recording gets an owner only if exactly one user lists it, no analysis or
+recorded owner names someone else, no other record uses its file, and the file is
+in the upload folder. Everything else is quarantined, and no file is changed or
+deleted. Files without a record are only reported.
+
+- `--accept-user-lists` is needed before any owner is assigned. The old API let
+  anyone write to a user's list unless `LEGACY_AUTH_REQUIRED` was on, and a forged
+  entry can look genuine. Use it only if you know how the data was made.
+- `--former-uploads=DIR` names an earlier location of the same folder, such as
+  `/app/uploads`.
+- `apply` needs a backup identical to the current records and the plan id from the
+  dry run you reviewed, with the same settings. If the data changes, the id does too.
+- After an interruption, run the same `apply` or `rollback` again with the same settings.
+  Other settings are refused.
+- `rollback` leaves alone any record whose owner, status or file changed since.
+- The backup covers only the `files` collection, the only existing data the tool
+  changes. It holds reports, so keep PRIVATE_DIR outside the project. Back up the whole database and
+  the upload folder separately.
+
 ### Error responses
 
 Legacy `message` values are preserved exactly:

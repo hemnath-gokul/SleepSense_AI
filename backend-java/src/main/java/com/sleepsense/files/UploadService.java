@@ -37,9 +37,12 @@ import org.springframework.web.multipart.MultipartFile;
 public class UploadService {
 
     private static final Logger log = LoggerFactory.getLogger(UploadService.class);
-    /** Exactly what {@link #store} generates, so a key can never contain a path. */
+    /**
+     * What {@link #store} generates, or the millisecond names of older uploads,
+     * so a key can never contain a path.
+     */
     private static final Pattern STORAGE_KEY = Pattern.compile(
-            "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(\\.[A-Za-z0-9]{1,10})?");
+            "(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9]{13})(\\.[A-Za-z0-9]{1,10})?");
 
     private final Path uploadDirectory;
     private final EegUploadValidator validator;
@@ -114,9 +117,13 @@ public class UploadService {
         }
     }
 
+    public static boolean isStorageKey(String value) {
+        return value != null && STORAGE_KEY.matcher(value).matches();
+    }
+
     /** Whether this key and recorded path both name one file directly inside the upload directory. */
     public boolean isOwnFile(String storageKey, String recordedPath) {
-        if (storageKey == null || !STORAGE_KEY.matcher(storageKey).matches()) {
+        if (!isStorageKey(storageKey)) {
             return false;
         }
         try {

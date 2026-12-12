@@ -29,8 +29,17 @@ public final class TestMongo {
     }
 
     public static void register(DynamicPropertyRegistry registry) {
-        String database = "sleepsense_test_" + UUID.randomUUID().toString().replace("-", "");
+        String database = newName();
         registry.add("spring.data.mongodb.uri", () -> server() + "/" + database);
+    }
+
+    /** A connection string for a new, empty database, for tests that do not start Spring. */
+    public static String newDatabase() {
+        return server() + "/" + newName();
+    }
+
+    private static String newName() {
+        return "sleepsense_test_" + UUID.randomUUID().toString().replace("-", "");
     }
 
     private static synchronized String server() {
