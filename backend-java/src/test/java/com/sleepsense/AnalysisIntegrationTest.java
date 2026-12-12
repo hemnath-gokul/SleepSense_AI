@@ -19,39 +19,34 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sleepsense.analysis.AnalysisRepository;
 import com.sleepsense.files.FileDocument;
 import com.sleepsense.files.FileRepository;
+import com.sleepsense.files.RecordingStatus;
+import com.sleepsense.support.TestMongo;
 import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.containers.MongoDBContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * End-to-end v1 contract: JWT issuance, the owner-scoped history, the lazy
  * legacy backfill, and cross-user isolation. Skipped automatically without
- * Docker; CI runs it.
+ * a disposable database (see TestMongo); CI runs it.
  */
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIf("com.sleepsense.support.TestMongo#available")
 @SpringBootTest
 @AutoConfigureMockMvc
 class AnalysisIntegrationTest {
 
     private static final String PASSWORD = "secret123";
     private static final Path UPLOAD_DIRECTORY = createUploadDirectory();
-
-    @Container
-    @ServiceConnection
-    static MongoDBContainer mongo = new MongoDBContainer("mongo:7.0");
 
     @Autowired
     private MockMvc mockMvc;
@@ -70,6 +65,7 @@ class AnalysisIntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
+        TestMongo.register(registry);
         registry.add("app.uploads.dir", UPLOAD_DIRECTORY::toString);
         registry.add("app.rate-limit.auth-capacity", () -> "1000");
         registry.add("app.rate-limit.upload-capacity", () -> "1000");
@@ -182,6 +178,8 @@ class AnalysisIntegrationTest {
 
     private void seedLegacyRecording(String userId) {
         FileDocument recording = new FileDocument();
+        recording.setOwnerId(new ObjectId(userId));
+        recording.setStatus(RecordingStatus.ACTIVE);
         recording.setPath("/app/uploads/night.pt");
         recording.setReport("Legacy report");
         recording.setPredictions(List.of(0, 2, 2, 3, 4));

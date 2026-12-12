@@ -1,6 +1,5 @@
 package com.sleepsense.files.dto;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
-public record UploadResponse(@JsonProperty("file_path") String filePath, String url) {
+/** The key the uploader passes to {@code /files/create} to save the recording. */
+public record UploadResponse(String storageKey) {
 }

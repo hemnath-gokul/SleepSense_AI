@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,37 +21,31 @@ import java.util.UUID;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sleepsense.auth.PasswordService;
+import com.sleepsense.support.TestMongo;
 import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.containers.MongoDBContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * End-to-end parity check against a real MongoDB. Skipped automatically when
- * Docker is unavailable (local machines without the daemon); it runs in CI.
+ * End-to-end check of the original routes against a real MongoDB. Skipped
+ * without a disposable database (see TestMongo); it runs in CI.
  */
-@Testcontainers(disabledWithoutDocker = true)
+@EnabledIf("com.sleepsense.support.TestMongo#available")
 @SpringBootTest
 @AutoConfigureMockMvc
 class LegacyParityIntegrationTest {
 
     private static final Path UPLOAD_DIRECTORY = createUploadDirectory();
-
-    @Container
-    @ServiceConnection
-    static MongoDBContainer mongo = new MongoDBContainer("mongo:7.0");
 
     @Autowired
     private MockMvc mockMvc;
@@ -65,9 +58,11 @@ class LegacyParityIntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
+        TestMongo.register(registry);
         registry.add("app.uploads.dir", UPLOAD_DIRECTORY::toString);
         registry.add("app.rate-limit.auth-capacity", () -> "1000");
         registry.add("app.rate-limit.upload-capacity", () -> "1000");
+        registry.add("app.security.jwt-secret", () -> "integration-test-secret-that-is-long-enough");
     }
 
     @Test
@@ -111,7 +106,14 @@ class LegacyParityIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid credentials"));
 
+        String bearer = "Bearer " + body(mockMvc.perform(post("/api/v1/auth/token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("email", email, "password", "secret123"))))
+                .andExpect(status().isOk())
+                .andReturn()).get("token").asText();
+
         mockMvc.perform(post("/user/getUser")
+                        .header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("userID", userId))))
                 .andExpect(status().isOk())
@@ -119,25 +121,19 @@ class LegacyParityIntegrationTest {
 
         MockMultipartFile file = new MockMultipartFile(
                 "file", "night-042.pt", "application/octet-stream", new byte[]{1, 2, 3, 4});
-        MvcResult uploadResult = mockMvc.perform(multipart("/upload").file(file))
+        MvcResult uploadResult = mockMvc.perform(multipart("/upload").file(file).header("Authorization", bearer))
                 .andExpect(status().isOk())
                 .andReturn();
 
-        JsonNode upload = body(uploadResult);
-        String filePath = upload.get("file_path").asText();
-        String url = upload.get("url").asText();
-        assertTrue(Files.exists(Path.of(filePath)));
-        assertTrue(url.startsWith("/uploads/"));
-
-        mockMvc.perform(get(url))
-                .andExpect(status().isOk())
-                .andExpect(content().bytes(new byte[]{1, 2, 3, 4}));
+        String storageKey = body(uploadResult).get("storageKey").asText();
+        assertTrue(Files.exists(UPLOAD_DIRECTORY.resolve(storageKey)));
 
         MvcResult createResult = mockMvc.perform(post("/files/create")
+                        .header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of(
                                 "userId", userId,
-                                "path", filePath,
+                                "path", storageKey,
                                 "report", "Integration report",
                                 "sleepRating", "3.2"))))
                 .andExpect(status().isCreated())
@@ -153,20 +149,23 @@ class LegacyParityIntegrationTest {
         Instant.parse(createdFile.get("updatedAt").asText());
 
         mockMvc.perform(post("/user/getUser")
+                        .header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("userID", userId))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.files.length()").value(1))
                 .andExpect(jsonPath("$.user.files[0]._id").value(fileId))
-                .andExpect(jsonPath("$.user.files[0].path").value(filePath));
+                .andExpect(jsonPath("$.user.files[0].path").value(storageKey));
 
         mockMvc.perform(post("/files/delete")
+                        .header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("userId", userId, "fileId", fileId))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("File deleted successfully"));
 
         mockMvc.perform(post("/user/getUser")
+                        .header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(Map.of("userID", userId))))
                 .andExpect(status().isOk())

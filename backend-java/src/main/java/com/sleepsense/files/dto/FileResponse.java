@@ -19,7 +19,7 @@ public record FileResponse(
     public static FileResponse from(FileDocument document) {
         return new FileResponse(
                 document.getId() == null ? null : document.getId().toHexString(),
-                document.getPath(),
+                document.getStorageKey(),
                 ReportSafety.forDisplay(document.getReport()),
                 document.getPredictions() == null ? List.of() : document.getPredictions(),
                 document.getSleepRating(),

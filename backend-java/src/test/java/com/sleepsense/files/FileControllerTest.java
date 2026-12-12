@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 
@@ -17,10 +18,12 @@ import com.sleepsense.files.dto.CreateFileResponse;
 import com.sleepsense.files.dto.DeleteFileRequest;
 import com.sleepsense.files.dto.FileResponse;
 import com.sleepsense.common.dto.MessageResponse;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -28,6 +31,8 @@ class FileControllerTest {
 
     private static final String USER_ID = "507f1f77bcf86cd799439011";
     private static final String FILE_ID = "507f1f77bcf86cd799439012";
+
+    private static final Principal OWNER = new UsernamePasswordAuthenticationToken(USER_ID, null, List.of());
 
     private FileService fileService;
     private MockMvc mockMvc;
@@ -50,10 +55,11 @@ class FileControllerTest {
                 "3.2",
                 Instant.parse("2026-01-01T00:00:00Z"),
                 Instant.parse("2026-01-01T00:00:00Z"));
-        when(fileService.create(any()))
+        when(fileService.create(any(), any()))
                 .thenReturn(new CreateFileResponse("File uploaded successfully", file));
 
         mockMvc.perform(post("/files/create")
+                        .principal(OWNER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":"%s","path":"/uploads/night.pt","report":"Report","sleepRating":"3.2"}
@@ -67,10 +73,11 @@ class FileControllerTest {
 
     @Test
     void createReturns400WhenFieldsMissing() throws Exception {
-        when(fileService.create(any()))
+        when(fileService.create(any(), any()))
                 .thenThrow(new ApiException(HttpStatus.BAD_REQUEST, "All fields are required"));
 
         mockMvc.perform(post("/files/create")
+                        .principal(OWNER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":"%s","path":"","report":""}
@@ -81,10 +88,11 @@ class FileControllerTest {
 
     @Test
     void deleteReturns200WithLegacyMessage() throws Exception {
-        when(fileService.delete(new DeleteFileRequest(USER_ID, FILE_ID)))
+        when(fileService.delete(new ObjectId(USER_ID), new DeleteFileRequest(USER_ID, FILE_ID)))
                 .thenReturn(new MessageResponse("File deleted successfully"));
 
         mockMvc.perform(post("/files/delete")
+                        .principal(OWNER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":"%s","fileId":"%s"}
@@ -95,10 +103,11 @@ class FileControllerTest {
 
     @Test
     void deleteReturns404WhenFileMissing() throws Exception {
-        when(fileService.delete(any()))
+        when(fileService.delete(any(), any()))
                 .thenThrow(new ApiException(HttpStatus.NOT_FOUND, "File not found"));
 
         mockMvc.perform(post("/files/delete")
+                        .principal(OWNER)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":"%s","fileId":"%s"}

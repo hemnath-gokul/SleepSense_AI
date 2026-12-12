@@ -224,7 +224,7 @@ const UploadPage = () => {
         );
       }
       const sleepRating = computeSleepRatingFromPredictions(predictions);
-      const savedPath = uploadResult?.url || selectedFile.name;
+      const savedPath = uploadResult?.storageKey || selectedFile.name;
 
       setPipelineStep(3);
       let generatedReport = "";

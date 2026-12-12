@@ -1,7 +1,6 @@
 package com.sleepsense.common.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -30,9 +29,7 @@ class PropertiesBindingTest {
                 .withPropertyValues(
                         "app.uploads.dir=data",
                         "app.uploads.allowed-extensions=.npy,.edf",
-                        "app.uploads.public-read=false",
                         "app.security.jwt-secret=from-config",
-                        "app.security.legacy-auth-required=true",
                         "app.rate-limit.auth-capacity=7",
                         "app.rate-limit.trust-proxy=true",
                         "app.ml.base-url=http://ml:8000",
@@ -42,9 +39,7 @@ class PropertiesBindingTest {
                     AppProperties app = context.getBean(AppProperties.class);
                     assertEquals("data", app.uploads().dir());
                     assertEquals(List.of(".npy", ".edf"), app.uploads().allowedExtensions());
-                    assertFalse(app.uploads().publicRead());
                     assertEquals("from-config", app.security().jwtSecret());
-                    assertTrue(app.security().legacyAuthRequired());
                     assertEquals(7, app.rateLimit().authCapacity());
                     assertTrue(app.rateLimit().trustProxy());
 

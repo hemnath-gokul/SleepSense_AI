@@ -114,18 +114,30 @@ class UserServiceTest {
     }
 
     @Test
-    void getUserReturnsFilesInStoredOrder() {
+    void loginListsOnlyOwnedRecordings() {
+        UserDocument existing = user("ada@example.com", encoder.encode("secret"));
+        existing.setFiles(new ArrayList<>(List.of(new ObjectId())));
+        when(users.findByEmail("ada@example.com")).thenReturn(Optional.of(existing));
+        when(fileService.idsFor(existing.getId())).thenReturn(List.of("owned"));
+
+        AuthResponse response = service(false).login(new LoginRequest("ada@example.com", "secret"));
+
+        assertEquals(List.of("owned"), response.user().files());
+    }
+
+    @Test
+    void getUserReturnsOnlyOwnedRecordings() {
         UserDocument existing = user("ada@example.com", "secret");
         ObjectId firstId = new ObjectId("507f1f77bcf86cd799439012");
         ObjectId secondId = new ObjectId("507f1f77bcf86cd799439013");
-        existing.setFiles(new ArrayList<>(List.of(firstId, secondId)));
+        existing.setFiles(new ArrayList<>(List.of(new ObjectId())));
 
         FileResponse first = file(firstId, "/uploads/first.pt");
         FileResponse second = file(secondId, "/uploads/second.pt");
         when(users.findById(existing.getId())).thenReturn(Optional.of(existing));
-        when(fileService.resolveFiles(existing.getFiles())).thenReturn(List.of(first, second));
+        when(fileService.listFor(existing.getId())).thenReturn(List.of(first, second));
 
-        GetUserResponse response = service(false).getUser(existing.getId().toHexString());
+        GetUserResponse response = service(false).getUser(existing.getId());
 
         assertEquals(2, response.user().files().size());
         assertEquals("/uploads/first.pt", response.user().files().get(0).path());

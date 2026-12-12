@@ -1,7 +1,6 @@
 package com.sleepsense.user;
 
 import java.util.List;
-import java.util.Objects;
 
 import com.sleepsense.auth.PasswordService;
 import com.sleepsense.common.error.ApiException;
@@ -45,12 +44,12 @@ public class UserService {
         user.setPassword(passwords.encode(request.password()));
 
         UserDocument saved = users.save(user);
-        return new AuthResponse("User registered successfully", summary(saved));
+        return new AuthResponse("User registered successfully", summary(saved, List.of()));
     }
 
     public AuthResponse login(LoginRequest request) {
         UserDocument user = authenticate(request);
-        return new AuthResponse("Login successful", summary(user));
+        return new AuthResponse("Login successful", summary(user, fileService.idsFor(user.getId())));
     }
 
     /**
@@ -78,16 +77,10 @@ public class UserService {
         return user;
     }
 
-    public GetUserResponse getUser(String userId) {
-        if (isMissing(userId)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "UserID is required");
-        }
-
-        ObjectId id = parseId(userId);
+    public GetUserResponse getUser(ObjectId id) {
         UserDocument user = users.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
-
-        List<FileResponse> files = fileService.resolveFiles(user.getFiles());
+        List<FileResponse> files = fileService.listFor(id);
         UserProfileResponse profile = new UserProfileResponse(
                 user.getId().toHexString(),
                 user.getName(),
@@ -96,13 +89,7 @@ public class UserService {
         return new GetUserResponse(profile);
     }
 
-    private static UserSummaryResponse summary(UserDocument user) {
-        List<String> fileIds = user.getFiles() == null
-                ? List.of()
-                : user.getFiles().stream()
-                        .filter(Objects::nonNull)
-                        .map(ObjectId::toHexString)
-                        .toList();
+    private static UserSummaryResponse summary(UserDocument user, List<String> fileIds) {
         return new UserSummaryResponse(
                 user.getId() == null ? null : user.getId().toHexString(),
                 user.getName(),
@@ -112,13 +99,5 @@ public class UserService {
 
     private static boolean isMissing(String value) {
         return value == null || value.isEmpty();
-    }
-
-    private static ObjectId parseId(String value) {
-        try {
-            return new ObjectId(value);
-        } catch (IllegalArgumentException error) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "User not found");
-        }
     }
 }

@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  * frontend uses to surface the wake-up state.
  */
 @Component
-@ConditionalOnProperty(name = "app.analysis.backfill-on-startup", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.analysis.backfill-on-startup", havingValue = "true")
 public class AnalysisBackfillRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AnalysisBackfillRunner.class);

@@ -5,17 +5,16 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.UUID;
 
 import com.sleepsense.common.config.AppProperties;
 import com.sleepsense.common.error.ApiException;
-import com.sleepsense.files.dto.UploadResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Stores a multipart EEG recording on disk and returns the absolute path plus
- * public URL, matching the legacy Multer handler.
+ * Stores a multipart EEG recording on disk under a random name.
  *
  * <p>Untrusted uploads are validated by {@link EegUploadValidator} before any
  * bytes are written. The extension allowlist and size cap are configuration
@@ -23,8 +22,6 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @Service
 public class UploadService {
-
-    private static final String PUBLIC_PREFIX = "/uploads/";
 
     private final Path uploadDirectory;
     private final EegUploadValidator validator;
@@ -39,10 +36,10 @@ public class UploadService {
         }
     }
 
-    public UploadResponse store(MultipartFile file) {
+    public StoredUpload store(MultipartFile file) {
         validator.validate(file);
 
-        String filename = System.currentTimeMillis() + storedExtension(file.getOriginalFilename());
+        String filename = UUID.randomUUID() + storedExtension(file.getOriginalFilename());
         Path target = uploadDirectory.resolve(filename).normalize();
         if (!target.startsWith(uploadDirectory)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid file name");
@@ -54,35 +51,7 @@ public class UploadService {
             throw new UncheckedIOException("Could not store uploaded file", error);
         }
 
-        String absolutePath = target.toString().replace('\\', '/');
-        return new UploadResponse(absolutePath, "/uploads/" + filename);
-    }
-
-    /**
-     * Confines a client-supplied path to the upload directory. Used by the
-     * legacy {@code /files/create} route so it cannot reference arbitrary server
-     * files. The public {@code /uploads/<name>} URL returned by {@link #store} is
-     * accepted as well, because that is what the frontend sends back.
-     */
-    public String confinePath(String requestedPath) {
-        if (requestedPath == null || requestedPath.isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "All fields are required");
-        }
-        Path candidate;
-        try {
-            candidate = requestedPath.startsWith(PUBLIC_PREFIX)
-                    ? uploadDirectory.resolve(requestedPath.substring(PUBLIC_PREFIX.length()))
-                    : Paths.get(requestedPath);
-        } catch (RuntimeException error) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid file path");
-        }
-        Path resolved = candidate.isAbsolute()
-                ? candidate.toAbsolutePath().normalize()
-                : uploadDirectory.resolve(candidate).normalize();
-        if (!resolved.startsWith(uploadDirectory) || !Files.isRegularFile(resolved)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "File is outside the upload directory");
-        }
-        return resolved.toString().replace('\\', '/');
+        return new StoredUpload(filename, target.toString().replace('\\', '/'));
     }
 
     /**

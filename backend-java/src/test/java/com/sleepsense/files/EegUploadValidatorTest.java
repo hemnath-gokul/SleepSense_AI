@@ -92,7 +92,7 @@ class EegUploadValidatorTest {
     private static EegUploadValidator validator(long maxMb) {
         AppProperties properties = new AppProperties(
                 new AppProperties.Cors("*"),
-                new AppProperties.Uploads("uploads", maxMb, List.of(".sseeg", ".npy", ".edf"), true),
+                new AppProperties.Uploads("uploads", maxMb, List.of(".sseeg", ".npy", ".edf")),
                 new AppProperties.Security("", false),
                 new AppProperties.RateLimit(10, 1, 20));
         return new EegUploadValidator(properties);

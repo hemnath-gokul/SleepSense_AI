@@ -19,10 +19,12 @@ import com.sleepsense.user.dto.LoginRequest;
 import com.sleepsense.user.dto.RegisterRequest;
 import com.sleepsense.user.dto.UserProfileResponse;
 import com.sleepsense.user.dto.UserSummaryResponse;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -118,9 +120,10 @@ class UserControllerTest {
                 null);
         UserProfileResponse profile = new UserProfileResponse(
                 USER_ID, "Ada", "ada@example.com", List.of(file));
-        when(userService.getUser(USER_ID)).thenReturn(new GetUserResponse(profile));
+        when(userService.getUser(new ObjectId(USER_ID))).thenReturn(new GetUserResponse(profile));
 
         mockMvc.perform(post("/user/getUser")
+                        .principal(new UsernamePasswordAuthenticationToken(USER_ID, null, List.of()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userID":"%s"}
@@ -134,10 +137,11 @@ class UserControllerTest {
 
     @Test
     void getUserReturns404WhenServiceCannotFindUser() throws Exception {
-        when(userService.getUser(USER_ID))
+        when(userService.getUser(new ObjectId(USER_ID)))
                 .thenThrow(new ApiException(HttpStatus.NOT_FOUND, "User not found"));
 
         mockMvc.perform(post("/user/getUser")
+                        .principal(new UsernamePasswordAuthenticationToken(USER_ID, null, List.of()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userID":"%s"}

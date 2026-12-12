@@ -2,13 +2,12 @@ package com.sleepsense.files;
 
 import java.security.Principal;
 
-import com.sleepsense.common.config.AppProperties;
-import com.sleepsense.common.web.LegacyAccess;
+import com.sleepsense.common.web.CurrentUser;
 import com.sleepsense.files.dto.CreateFileRequest;
 import com.sleepsense.files.dto.CreateFileResponse;
 import com.sleepsense.files.dto.DeleteFileRequest;
 import com.sleepsense.common.dto.MessageResponse;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,17 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class FileController {
 
     private final FileService fileService;
-    private final AppProperties properties;
 
-    /** Constructor used by standalone controller tests. */
     public FileController(FileService fileService) {
-        this(fileService, null);
-    }
-
-    @Autowired
-    public FileController(FileService fileService, AppProperties properties) {
         this.fileService = fileService;
-        this.properties = properties;
     }
 
     @PostMapping("/create")
@@ -40,8 +31,8 @@ public class FileController {
         CreateFileRequest body = request == null
                 ? new CreateFileRequest(null, null, null, null, null)
                 : request;
-        requireOwner(body.userId(), principal);
-        return ResponseEntity.status(HttpStatus.CREATED).body(fileService.create(body));
+        ObjectId ownerId = CurrentUser.id(principal, body.userId(), "File not found");
+        return ResponseEntity.status(HttpStatus.CREATED).body(fileService.create(ownerId, body));
     }
 
     @PostMapping("/delete")
@@ -50,13 +41,7 @@ public class FileController {
         DeleteFileRequest body = request == null
                 ? new DeleteFileRequest(null, null)
                 : request;
-        requireOwner(body.userId(), principal);
-        return fileService.delete(body);
-    }
-
-    private void requireOwner(String userId, Principal principal) {
-        if (properties != null && properties.security().legacyAuthRequired()) {
-            LegacyAccess.requireSameUser(principal, userId);
-        }
+        ObjectId ownerId = CurrentUser.id(principal, body.userId(), "File not found");
+        return fileService.delete(ownerId, body);
     }
 }

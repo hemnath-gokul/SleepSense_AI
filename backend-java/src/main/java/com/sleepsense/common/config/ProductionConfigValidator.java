@@ -46,9 +46,6 @@ public class ProductionConfigValidator implements InitializingBean {
             problems.add("ML_INTERNAL_TOKEN must be set");
         }
 
-        if (!properties.security().legacyAuthRequired()) {
-            problems.add("LEGACY_AUTH_REQUIRED must be true");
-        }
 
         if (properties.uploads().allowedExtensions().stream()
                 .anyMatch(extension -> ".pt".equals(extension.toLowerCase(Locale.ROOT)))) {

@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.sleepsense.files.FileDocument;
 import com.sleepsense.files.FileRepository;
+import com.sleepsense.files.RecordingStatus;
 import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
 import org.bson.types.ObjectId;
@@ -47,11 +48,7 @@ public class AnalysisBackfillService {
         if (userId == null) {
             return 0;
         }
-        UserDocument user = users.findById(userId).orElse(null);
-        if (user == null || user.getFiles() == null || user.getFiles().isEmpty()) {
-            return 0;
-        }
-        return backfill(user);
+        return backfill(userId);
     }
 
     public int backfillAll() {
@@ -59,7 +56,7 @@ public class AnalysisBackfillService {
         int created = 0;
         for (UserDocument user : allUsers) {
             if (user.getId() != null) {
-                created += backfill(user);
+                created += backfill(user.getId());
             }
         }
         if (created > 0) {
@@ -68,22 +65,26 @@ public class AnalysisBackfillService {
         return created;
     }
 
-    private int backfill(UserDocument user) {
+    /** Uses recorded ownership only; a user's {@code files} list proves nothing. */
+    private int backfill(ObjectId ownerId) {
         int created = 0;
-        for (ObjectId fileId : user.getFiles()) {
-            if (fileId == null || analyses.existsByUserIdAndRecordingId(user.getId(), fileId)) {
+        for (FileDocument file : files.findActiveIdsByOwnerId(ownerId)) {
+            ObjectId fileId = file.getId();
+            if (analyses.existsByUserIdAndRecordingId(ownerId, fileId)) {
                 continue;
             }
-            FileDocument file = files.findById(fileId).orElse(null);
-            if (file == null) {
+            FileDocument recording = files
+                    .findByIdAndOwnerIdAndStatus(fileId, ownerId, RecordingStatus.ACTIVE)
+                    .orElse(null);
+            if (recording == null) {
                 continue;
             }
             try {
                 analyses.save(mapper.fromFile(
-                        user.getId(), file, AnalysisMapper.SOURCE_LEGACY, LEGACY_MODEL_VERSION));
+                        ownerId, recording, AnalysisMapper.SOURCE_LEGACY, LEGACY_MODEL_VERSION));
                 created++;
             } catch (DuplicateKeyException race) {
-                log.debug("Analysis already exists for user {} recording {}", user.getId(), fileId);
+                log.debug("Analysis already exists for user {} recording {}", ownerId, fileId);
             }
         }
         return created;

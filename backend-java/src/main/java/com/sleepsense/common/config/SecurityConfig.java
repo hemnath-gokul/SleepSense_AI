@@ -23,8 +23,8 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 /**
  * Security posture for both API generations.
  *
- * <p>Legacy routes stay unauthenticated for drop-in parity. {@code /api/v1/auth}
- * issues JWTs; every other {@code /api/v1} route requires a valid bearer token.
+ * <p>Health, registration, login, token issue and the API docs are public. Every
+ * other route requires a valid bearer token; there is no switch to open them.
  * The chain is stateless and CSRF is disabled because the API is token-based.</p>
  */
 @Configuration
@@ -70,14 +70,6 @@ public class SecurityConfig {
                             "/swagger-ui/**",
                             "/swagger-ui.html")
                             .permitAll();
-                    if (!properties.security().legacyAuthRequired()) {
-                        authorize.requestMatchers(
-                                "/user/getUser",
-                                "/files/**",
-                                "/upload",
-                                "/uploads/**")
-                                .permitAll();
-                    }
                     authorize.anyRequest().authenticated();
                 })
                 .oauth2ResourceServer(oauth2 -> oauth2

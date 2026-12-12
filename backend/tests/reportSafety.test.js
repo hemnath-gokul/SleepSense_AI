@@ -1,7 +1,10 @@
-// Runs the real routes and models; only the database calls are replaced.
+// Runs the real handlers and models; only the database calls are replaced. The
+// handlers are no longer mounted (see accessControl.test.js).
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const express = require("express");
+const { createFile } = require("../controllers/fileController");
+const { getSingleUser } = require("../controllers/userController");
 const File = require("../models/fileModel");
 const User = require("../models/userModel");
 const {
@@ -29,8 +32,8 @@ const ORDINARY = [
 const post = async (path, body) => {
   const app = express();
   app.use(express.json());
-  app.use("/user", require("../routes/userRoutes"));
-  app.use("/files", require("../routes/fileRoutes"));
+  app.post("/user/getUser", getSingleUser);
+  app.post("/files/create", createFile);
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   try {

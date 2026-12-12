@@ -1,9 +1,14 @@
 package com.sleepsense.analysis;
 
+import java.util.List;
+
 import com.sleepsense.analysis.dto.AnalysisDetailResponse;
 import com.sleepsense.analysis.dto.AnalysisSummaryResponse;
 import com.sleepsense.analysis.dto.PageResponse;
 import com.sleepsense.common.error.ApiException;
+import com.sleepsense.files.FileDocument;
+import com.sleepsense.files.FileRepository;
+import com.sleepsense.files.RecordingStatus;
 import org.bson.types.ObjectId;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -15,7 +20,8 @@ import org.springframework.stereotype.Service;
 /**
  * Owner-scoped read model for {@code /api/v1/analyses}. The JWT subject is the
  * only source of the user id; a caller can never select another user's history
- * by supplying an id.
+ * by supplying an id. An analysis is served only while its recording is active
+ * and owned by the caller.
  */
 @Service
 public class AnalysisService {
@@ -23,13 +29,16 @@ public class AnalysisService {
     static final int MAX_PAGE_SIZE = 100;
 
     private final AnalysisRepository analyses;
+    private final FileRepository files;
     private final AnalysisBackfillService backfill;
     private final AnalysisMapper mapper;
 
     public AnalysisService(AnalysisRepository analyses,
+                           FileRepository files,
                            AnalysisBackfillService backfill,
                            AnalysisMapper mapper) {
         this.analyses = analyses;
+        this.files = files;
         this.backfill = backfill;
         this.mapper = mapper;
     }
@@ -41,8 +50,12 @@ public class AnalysisService {
         // Lazily materialise any legacy recordings this user has not opened yet.
         backfill.ensureForUser(id);
 
+        List<ObjectId> activeRecordings = files.findActiveIdsByOwnerId(id).stream()
+                .map(FileDocument::getId)
+                .toList();
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<AnalysisSummaryResponse> result = analyses.findByUserId(id, pageable)
+        Page<AnalysisSummaryResponse> result = analyses
+                .findByUserIdAndRecordingIdIn(id, activeRecordings, pageable)
                 .map(mapper::toSummary);
         return PageResponse.from(result);
     }
@@ -53,6 +66,8 @@ public class AnalysisService {
         backfill.ensureForUser(id);
 
         AnalysisDocument document = analyses.findByIdAndUserId(analysis, id)
+                .filter(found -> files.existsByIdAndOwnerIdAndStatus(
+                        found.getRecordingId(), id, RecordingStatus.ACTIVE))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Analysis not found"));
         return mapper.toDetail(document);
     }

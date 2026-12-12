@@ -39,7 +39,7 @@ public record AppProperties(Cors cors, Uploads uploads, Security security, RateL
         }
     }
 
-    public record Uploads(String dir, long maxSizeMb, List<String> allowedExtensions, boolean publicRead) {
+    public record Uploads(String dir, long maxSizeMb, List<String> allowedExtensions) {
 
         public static final List<String> DEFAULT_EXTENSIONS =
                 List.of(".sseeg", ".npy", ".edf", ".pt");
@@ -68,7 +68,7 @@ public record AppProperties(Cors cors, Uploads uploads, Security security, RateL
 
         /** Backwards-compatible constructor for tests and older callers. */
         public Uploads(String dir) {
-            this(dir, 64, DEFAULT_EXTENSIONS, true);
+            this(dir, 64, DEFAULT_EXTENSIONS);
         }
 
         public boolean allows(String extension) {
@@ -84,7 +84,6 @@ public record AppProperties(Cors cors, Uploads uploads, Security security, RateL
 
     public record Security(String jwtSecret,
                            boolean migratePlaintextPasswords,
-                           boolean legacyAuthRequired,
                            boolean requireStrongSecret) {
 
         @ConstructorBinding
@@ -93,7 +92,7 @@ public record AppProperties(Cors cors, Uploads uploads, Security security, RateL
 
         /** Backwards-compatible constructor for tests and older callers. */
         public Security(String jwtSecret, boolean migratePlaintextPasswords) {
-            this(jwtSecret, migratePlaintextPasswords, false, false);
+            this(jwtSecret, migratePlaintextPasswords, false);
         }
     }
 

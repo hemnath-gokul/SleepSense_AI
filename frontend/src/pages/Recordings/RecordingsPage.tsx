@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatFullDate, formatRelative, formatTime } from "../../utils/date";
 import {
-  ExternalLink,
   FileText,
   FolderKanban,
   Search,
@@ -10,7 +9,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { BACKEND_URL, isNetworkError } from "../../api/client";
+import { isNetworkError } from "../../api/client";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card, CardContent } from "../../components/ui/Card";
@@ -89,13 +88,6 @@ const RecordingsPage = () => {
         description: "Could not delete the selected recording.",
       });
     }
-  };
-
-  const openRawFile = (path: string) => {
-    const fullUrl = path.startsWith("http")
-      ? path
-      : new URL(path, BACKEND_URL).toString();
-    window.open(fullUrl, "_blank", "noopener,noreferrer");
   };
 
   const cellPad = preferences.compactTables ? "py-2.5 px-4" : "py-3.5 px-5";
@@ -221,8 +213,6 @@ const RecordingsPage = () => {
                 {paginatedRecordings.map((rec) => {
                   const fileName = extractFileName(rec.path);
                   const rating = parseSleepRating(rec.sleepRating);
-                  const hasDownloadableUrl =
-                    rec.path?.startsWith("/") || rec.path?.startsWith("http");
                   const isConfirming = confirmDeleteId === rec._id;
 
                   return (
@@ -293,17 +283,6 @@ const RecordingsPage = () => {
                                 View Report
                               </Button>
                             </Link>
-                            {hasDownloadableUrl && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => openRawFile(rec.path)}
-                                aria-label={`Download ${fileName}`}
-                                title="Open / Download raw .pt file"
-                              >
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </Button>
-                            )}
                             <Button
                               variant="ghost"
                               size="icon"

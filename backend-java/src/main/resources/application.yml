@@ -50,18 +50,16 @@ app:
     dir: ${UPLOAD_DIR:uploads}
     max-size-mb: ${MAX_UPLOAD_MB:64}
     allowed-extensions: ${UPLOAD_ALLOWED_EXTENSIONS:.sseeg,.npy,.edf,.pt}
-    public-read: ${UPLOAD_PUBLIC_READ:true}
   security:
     jwt-secret: ${JWT_SECRET:}
     migrate-plaintext-passwords: ${MIGRATE_PLAINTEXT_PASSWORDS:false}
-    legacy-auth-required: ${LEGACY_AUTH_REQUIRED:false}
     require-strong-secret: ${REQUIRE_STRONG_JWT_SECRET:false}
   jwt:
     issuer: ${JWT_ISSUER:sleepsense}
     ttl-seconds: ${JWT_TTL_SECONDS:3600}
     clock-skew-seconds: ${JWT_CLOCK_SKEW_SECONDS:30}
   analysis:
-    backfill-on-startup: ${ANALYSIS_BACKFILL_ON_STARTUP:true}
+    backfill-on-startup: ${ANALYSIS_BACKFILL_ON_STARTUP:false}
   rate-limit:
     auth-capacity: ${AUTH_RATE_LIMIT:10}
     auth-refill-minutes: 1

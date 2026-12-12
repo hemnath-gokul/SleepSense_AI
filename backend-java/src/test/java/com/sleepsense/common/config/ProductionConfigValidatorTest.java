@@ -14,8 +14,8 @@ class ProductionConfigValidatorTest {
     void rejectsWildcardOriginAndEphemeralSecret() {
         AppProperties insecure = new AppProperties(
                 new AppProperties.Cors("*"),
-                new AppProperties.Uploads("uploads", 64, List.of(".sseeg", ".npy", ".edf", ".pt"), true),
-                new AppProperties.Security("", false, false, true),
+                new AppProperties.Uploads("uploads", 64, List.of(".sseeg", ".npy", ".edf", ".pt")),
+                new AppProperties.Security("", false, true),
                 new AppProperties.RateLimit(10, 1, 20));
         MlProperties ml = new MlProperties("http://ml:8000", 1000, 1000, "", true);
 
@@ -30,8 +30,8 @@ class ProductionConfigValidatorTest {
     void acceptsHardenedConfiguration() {
         AppProperties secure = new AppProperties(
                 new AppProperties.Cors("https://sleepsense.example"),
-                new AppProperties.Uploads("uploads", 64, List.of(".sseeg", ".npy", ".edf"), false),
-                new AppProperties.Security("a".repeat(64), false, true, true),
+                new AppProperties.Uploads("uploads", 64, List.of(".sseeg", ".npy", ".edf")),
+                new AppProperties.Security("a".repeat(64), false, true),
                 new AppProperties.RateLimit(10, 1, 20, true));
         MlProperties ml = new MlProperties("http://ml:8000", 1000, 1000, "internal-secret", true);
 

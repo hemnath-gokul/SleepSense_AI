@@ -13,8 +13,9 @@ import com.sleepsense.common.config.MlProperties;
 import com.sleepsense.common.error.ApiException;
 import com.sleepsense.files.FileDocument;
 import com.sleepsense.files.FileRepository;
+import com.sleepsense.files.RecordingStatus;
+import com.sleepsense.files.StoredUpload;
 import com.sleepsense.files.UploadService;
-import com.sleepsense.files.dto.UploadResponse;
 import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
 import org.bson.types.ObjectId;
@@ -70,18 +71,18 @@ public class AnalysisIngestService {
         UserDocument user = users.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
 
-        UploadResponse upload = uploadService.store(file);
+        StoredUpload upload = uploadService.store(file);
         boolean persisted = false;
         try {
             MlHealthResponse health = health();
-            MlPredictionResult result = predict(upload.filePath());
+            MlPredictionResult result = predict(upload.path());
             List<Integer> predictions = result.predictions();
             if (predictions.isEmpty()) {
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "Recording could not be analyzed");
             }
 
             String report = generateReport ? report(predictions) : "";
-            FileDocument recording = saveRecording(upload.filePath(), report, predictions);
+            FileDocument recording = saveRecording(id, upload, report, predictions);
             link(user, recording.getId());
 
             AnalysisDocument analysis = mapper.fromFile(
@@ -92,7 +93,7 @@ public class AnalysisIngestService {
             return mapper.toDetail(saved);
         } finally {
             if (!persisted) {
-                uploadService.deleteQuietly(upload.filePath());
+                uploadService.deleteQuietly(upload.path());
             }
         }
     }
@@ -141,9 +142,12 @@ public class AnalysisIngestService {
         }
     }
 
-    private FileDocument saveRecording(String path, String report, List<Integer> predictions) {
+    private FileDocument saveRecording(ObjectId ownerId, StoredUpload upload, String report, List<Integer> predictions) {
         FileDocument recording = new FileDocument();
-        recording.setPath(path);
+        recording.setOwnerId(ownerId);
+        recording.setStatus(RecordingStatus.ACTIVE);
+        recording.setStorageKey(upload.storageKey());
+        recording.setPath(upload.path());
         recording.setReport(report);
         recording.setPredictions(predictions);
         return files.save(recording);

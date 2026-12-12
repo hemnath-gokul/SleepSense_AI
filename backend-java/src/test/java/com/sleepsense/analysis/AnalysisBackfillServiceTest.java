@@ -9,12 +9,14 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import com.sleepsense.files.FileDocument;
 import com.sleepsense.files.FileRepository;
+import com.sleepsense.files.RecordingStatus;
 import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
 import org.bson.types.ObjectId;
@@ -44,19 +46,18 @@ class AnalysisBackfillServiceTest {
 
     @Test
     void createsOnlyMissingAnalyses() {
-        UserDocument user = user(FIRST_FILE, SECOND_FILE);
         FileDocument secondFile = file(SECOND_FILE, "night.pt", List.of(0, 2, 2, 3));
-        when(users.findById(USER_ID)).thenReturn(Optional.of(user));
+        owned(FIRST_FILE, SECOND_FILE);
         when(analyses.existsByUserIdAndRecordingId(USER_ID, FIRST_FILE)).thenReturn(true);
         when(analyses.existsByUserIdAndRecordingId(USER_ID, SECOND_FILE)).thenReturn(false);
-        when(files.findById(SECOND_FILE)).thenReturn(Optional.of(secondFile));
+        owns(SECOND_FILE, secondFile);
         when(analyses.save(any(AnalysisDocument.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         int created = service.ensureForUser(USER_ID);
 
         assertEquals(1, created);
-        verify(files, never()).findById(FIRST_FILE);
+        verify(files, never()).findByIdAndOwnerIdAndStatus(FIRST_FILE, USER_ID, RecordingStatus.ACTIVE);
 
         ArgumentCaptor<AnalysisDocument> saved = ArgumentCaptor.forClass(AnalysisDocument.class);
         verify(analyses).save(saved.capture());
@@ -79,9 +80,8 @@ class AnalysisBackfillServiceTest {
 
     @Test
     void toleratesAConcurrentInsertRace() {
-        UserDocument user = user(SECOND_FILE);
-        when(users.findById(USER_ID)).thenReturn(Optional.of(user));
-        when(files.findById(SECOND_FILE)).thenReturn(Optional.of(file(SECOND_FILE, "night.pt", List.of())));
+        owned(SECOND_FILE);
+        owns(SECOND_FILE, file(SECOND_FILE, "night.pt", List.of()));
         when(analyses.existsByUserIdAndRecordingId(USER_ID, SECOND_FILE)).thenReturn(false);
         when(analyses.save(any(AnalysisDocument.class)))
                 .thenThrow(new DuplicateKeyException("already backfilled"));
@@ -91,37 +91,44 @@ class AnalysisBackfillServiceTest {
 
     @Test
     void skipsReferencesToMissingFiles() {
-        UserDocument user = user(SECOND_FILE);
-        when(users.findById(USER_ID)).thenReturn(Optional.of(user));
-        when(files.findById(SECOND_FILE)).thenReturn(Optional.empty());
+        owned(SECOND_FILE);
 
         assertEquals(0, service.ensureForUser(USER_ID));
         verify(analyses, never()).save(any());
     }
 
     @Test
-    void ignoresNullUserAndNullFileList() {
+    void ignoresNullUser() {
         assertEquals(0, service.ensureForUser(null));
-
-        UserDocument user = new UserDocument();
-        user.setId(USER_ID);
-        user.setFiles(null);
-        when(users.findById(USER_ID)).thenReturn(Optional.of(user));
-
-        assertEquals(0, service.ensureForUser(USER_ID));
     }
 
     @Test
-    void backfillsEveryUser() {
-        UserDocument first = user(SECOND_FILE);
-        UserDocument second = user(FIRST_FILE);
-        when(users.findAll()).thenReturn(List.of(first, second));
-        when(files.findById(SECOND_FILE)).thenReturn(Optional.of(file(SECOND_FILE, "a.pt", List.of())));
+    void doesNotTreatAUsersFileListAsOwnership() {
+        when(users.findAll()).thenReturn(List.of(user(FIRST_FILE)));
         when(files.findById(FIRST_FILE)).thenReturn(Optional.of(file(FIRST_FILE, "b.pt", List.of())));
-        when(analyses.save(any(AnalysisDocument.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertEquals(0, service.backfillAll());
+        assertEquals(0, service.ensureForUser(USER_ID));
+        verify(analyses, never()).save(any());
+    }
+
+    @Test
+    void backfillsOwnedRecordingsForEveryUser() {
+        when(users.findAll()).thenReturn(List.of(user()));
+        owned(FIRST_FILE, SECOND_FILE);
+        owns(FIRST_FILE, file(FIRST_FILE, "a.pt", List.of()));
+        owns(SECOND_FILE, file(SECOND_FILE, "b.pt", List.of()));
 
         assertEquals(2, service.backfillAll());
+    }
+
+    private void owned(ObjectId... ids) {
+        when(files.findActiveIdsByOwnerId(USER_ID))
+                .thenReturn(Arrays.stream(ids).map(id -> file(id, "x", List.of())).toList());
+    }
+
+    private void owns(ObjectId id, FileDocument file) {
+        when(files.findByIdAndOwnerIdAndStatus(id, USER_ID, RecordingStatus.ACTIVE)).thenReturn(Optional.of(file));
     }
 
     private static UserDocument user(ObjectId... fileIds) {

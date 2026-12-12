@@ -4,9 +4,7 @@ server:
 app:
   uploads:
     allowed-extensions: ${UPLOAD_ALLOWED_EXTENSIONS:.sseeg,.npy,.edf}
-    public-read: false
   security:
-    legacy-auth-required: true
     require-strong-secret: true
   ml:
     require-ready: true

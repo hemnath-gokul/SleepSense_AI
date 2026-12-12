@@ -2,7 +2,10 @@ package com.sleepsense.files;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,12 +22,14 @@ import com.sleepsense.common.config.AppProperties;
 import com.sleepsense.common.error.ApiException;
 import com.sleepsense.files.dto.CreateFileRequest;
 import com.sleepsense.files.dto.DeleteFileRequest;
+import com.sleepsense.support.SampleRecording;
 import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 
 class FileServiceTest {
@@ -58,56 +63,82 @@ class FileServiceTest {
     }
 
     @Test
-    void deleteRemovesOwnRecording() {
-        FileDocument file = new FileDocument();
-        file.setId(fileId);
-        user.setFiles(new ArrayList<>(List.of(fileId)));
-        when(files.findById(fileId)).thenReturn(Optional.of(file));
+    void uploadIsPendingAndBelongsToTheCaller() throws Exception {
+        String key = service.upload(userId, SampleRecording.npy()).storageKey();
 
-        service.delete(new DeleteFileRequest(userId.toHexString(), fileId.toHexString()));
-
-        verify(files).delete(file);
-        assertEquals(List.of(), user.getFiles());
+        ArgumentCaptor<FileDocument> saved = ArgumentCaptor.forClass(FileDocument.class);
+        verify(files).save(saved.capture());
+        assertEquals(userId, saved.getValue().getOwnerId());
+        assertEquals(RecordingStatus.PENDING, saved.getValue().getStatus());
+        assertEquals(key, saved.getValue().getStorageKey());
+        assertTrue(Files.exists(uploads.resolve(key)));
     }
 
     @Test
-    void deleteRejectsAnotherUsersRecording() {
-        when(files.findById(fileId)).thenReturn(Optional.of(new FileDocument()));
+    void uploadLeavesNoFileWhenItsOwnerCannotBeRecorded() throws Exception {
+        doThrow(new IllegalStateException("database down")).when(files).save(any());
 
-        ApiException error = assertThrows(ApiException.class, () -> service.delete(
-                new DeleteFileRequest(userId.toHexString(), fileId.toHexString())));
+        assertThrows(IllegalStateException.class,
+                () -> service.upload(userId, SampleRecording.npy()));
 
-        assertEquals(HttpStatus.NOT_FOUND, error.getStatus());
-        verify(files, never()).delete(any());
-        verify(users, never()).save(any());
+        try (var stored = Files.list(uploads)) {
+            assertEquals(0, stored.count());
+        }
     }
 
     @Test
-    void createStoresPredictionsAndAcceptsThePublicUrl() throws Exception {
-        Files.write(uploads.resolve("123.npy"), new byte[]{1});
+    void createClaimsTheCallersUpload() {
+        FileDocument saved = new FileDocument();
+        saved.setId(fileId);
+        saved.setPath("/server/secret/key.npy");
+        saved.setStorageKey("key.npy");
+        when(files.claimPendingUpload(eq(userId), eq("key.npy"), eq("Report"), eq("3.2"), eq(List.of(0, 2, 4)), any()))
+                .thenReturn(1L);
+        when(files.findByOwnerIdAndStorageKeyAndStatus(userId, "key.npy", RecordingStatus.ACTIVE))
+                .thenReturn(Optional.of(saved));
 
-        var response = service.create(new CreateFileRequest(
-                userId.toHexString(), "/uploads/123.npy", "Report", "3.2", List.of(0, 2, 4)));
+        var response = service.create(userId, new CreateFileRequest(
+                null, "key.npy", "Report", "3.2", List.of(0, 2, 4)));
 
-        assertEquals(List.of(0, 2, 4), response.file().predictions());
+        assertEquals("key.npy", response.file().path());
         assertEquals(List.of(fileId), user.getFiles());
     }
 
     @Test
-    void createRejectsPublicUrlTraversal() throws Exception {
-        Files.write(uploads.resolve("123.npy"), new byte[]{1});
+    void createRejectsAnUploadTheCallerDoesNotOwn() {
+        ApiException error = assertThrows(ApiException.class, () -> service.create(userId,
+                new CreateFileRequest(null, "someone-elses.npy", "Report", null, null)));
 
-        ApiException error = assertThrows(ApiException.class, () -> service.create(new CreateFileRequest(
-                userId.toHexString(), "/uploads/../../secret.npy", "Report", null, null)));
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatus());
+        verify(users, never()).save(any());
+    }
 
-        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+    @Test
+    void deleteRemovesOnlyTheOwnersActiveRecording() {
+        user.setFiles(new ArrayList<>(List.of(fileId)));
+        when(files.deleteByIdAndOwnerIdAndStatus(fileId, userId, RecordingStatus.ACTIVE)).thenReturn(1L);
+
+        service.delete(userId, new DeleteFileRequest(null, fileId.toHexString()));
+
+        assertEquals(List.of(), user.getFiles());
+    }
+
+    @Test
+    void deleteIgnoresTheUsersFileListAsProofOfOwnership() {
+        user.setFiles(new ArrayList<>(List.of(fileId)));
+
+        ApiException error = assertThrows(ApiException.class, () -> service.delete(userId,
+                new DeleteFileRequest(null, fileId.toHexString())));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatus());
+        verify(users, never()).save(any());
     }
 
     @Test
     void createRejectsInvalidStages() {
         for (List<Integer> invalid : List.of(List.of(5), List.of(-1), Arrays.asList(1, null))) {
-            ApiException error = assertThrows(ApiException.class, () -> service.create(new CreateFileRequest(
-                    userId.toHexString(), "/uploads/123.npy", "Report", null, invalid)));
+            ApiException error = assertThrows(ApiException.class, () -> service.create(userId, new CreateFileRequest(
+                    null, "123.npy", "Report", null, invalid)));
             assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
         }
     }

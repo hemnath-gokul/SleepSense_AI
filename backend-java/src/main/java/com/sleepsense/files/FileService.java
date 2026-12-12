@@ -1,11 +1,9 @@
 package com.sleepsense.files;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import com.sleepsense.common.error.ApiException;
 import com.sleepsense.common.dto.MessageResponse;
@@ -13,11 +11,13 @@ import com.sleepsense.files.dto.CreateFileRequest;
 import com.sleepsense.files.dto.CreateFileResponse;
 import com.sleepsense.files.dto.DeleteFileRequest;
 import com.sleepsense.files.dto.FileResponse;
+import com.sleepsense.files.dto.UploadResponse;
 import com.sleepsense.user.UserDocument;
 import com.sleepsense.user.UserRepository;
 import org.bson.types.ObjectId;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class FileService {
@@ -36,23 +36,40 @@ public class FileService {
         this.uploadService = uploadService;
     }
 
-    public CreateFileResponse create(CreateFileRequest request) {
-        if (isMissing(request.userId()) || isMissing(request.path()) || isMissing(request.report())) {
+    /** Stores a recording and records its owner before anyone can refer to it. */
+    public UploadResponse upload(ObjectId ownerId, MultipartFile file) {
+        StoredUpload stored = uploadService.store(file);
+        FileDocument recording = new FileDocument();
+        recording.setOwnerId(ownerId);
+        recording.setStatus(RecordingStatus.PENDING);
+        recording.setStorageKey(stored.storageKey());
+        recording.setPath(stored.path());
+        try {
+            files.save(recording);
+        } catch (RuntimeException error) {
+            uploadService.deleteQuietly(stored.path());
+            throw error;
+        }
+        return new UploadResponse(stored.storageKey());
+    }
+
+    /** Saves the caller's own pending upload; {@code path} is the key from {@code /upload}. */
+    public CreateFileResponse create(ObjectId ownerId, CreateFileRequest request) {
+        if (isMissing(request.path()) || isMissing(request.report())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "All fields are required");
         }
-
         List<Integer> predictions = validPredictions(request.predictions());
-
-        ObjectId userId = parseId(request.userId(), "User not found");
-        UserDocument user = users.findById(userId)
+        UserDocument user = users.findById(ownerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
 
-        FileDocument file = new FileDocument();
-        file.setPath(uploadService.confinePath(request.path()));
-        file.setReport(request.report());
-        file.setSleepRating(request.sleepRating());
-        file.setPredictions(predictions);
-        FileDocument saved = files.save(file);
+        // Unknown, already saved and someone else's uploads all get the same answer.
+        if (files.claimPendingUpload(ownerId, request.path(), request.report(), request.sleepRating(),
+                predictions, Instant.now().truncatedTo(ChronoUnit.MILLIS)) == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "File not found");
+        }
+        FileDocument saved = files
+                .findByOwnerIdAndStorageKeyAndStatus(ownerId, request.path(), RecordingStatus.ACTIVE)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "File not found"));
 
         List<ObjectId> fileIds = user.getFiles() == null
                 ? new ArrayList<>()
@@ -64,51 +81,35 @@ public class FileService {
         return new CreateFileResponse("File uploaded successfully", FileResponse.from(saved));
     }
 
-    public MessageResponse delete(DeleteFileRequest request) {
-        if (isMissing(request.userId()) || isMissing(request.fileId())) {
+    public MessageResponse delete(ObjectId ownerId, DeleteFileRequest request) {
+        if (isMissing(request.fileId())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "User ID and File ID are required");
         }
-
-        ObjectId userId = parseId(request.userId(), "User not found");
         ObjectId fileId = parseId(request.fileId(), "File not found");
-
-        UserDocument user = users.findById(userId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User not found"));
-        // Same answer as an unknown id, so another user's recordings are neither
-        // deletable nor discoverable.
-        if (user.getFiles() == null || !user.getFiles().contains(fileId)) {
+        if (files.deleteByIdAndOwnerIdAndStatus(fileId, ownerId, RecordingStatus.ACTIVE) == 0) {
             throw new ApiException(HttpStatus.NOT_FOUND, "File not found");
         }
-        FileDocument file = files.findById(fileId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "File not found"));
-
-        List<ObjectId> remaining = new ArrayList<>(user.getFiles());
-        remaining.removeIf(id -> Objects.equals(id, fileId));
-        user.setFiles(remaining);
-        users.save(user);
-
-        files.delete(file);
+        users.findById(ownerId).filter(user -> user.getFiles() != null).ifPresent(user -> {
+            List<ObjectId> remaining = new ArrayList<>(user.getFiles());
+            if (remaining.removeIf(fileId::equals)) {
+                user.setFiles(remaining);
+                users.save(user);
+            }
+        });
         return new MessageResponse("File deleted successfully");
     }
 
-    /**
-     * Resolves the ordered file documents referenced by a user profile, which is
-     * what the legacy {@code populate("files")} call returned.
-     */
-    public List<FileResponse> resolveFiles(List<ObjectId> fileIds) {
-        if (fileIds == null || fileIds.isEmpty()) {
-            return List.of();
-        }
-        Map<String, FileDocument> byId = files.findAllByIdIn(fileIds).stream()
-                .collect(Collectors.toMap(
-                        document -> document.getId().toHexString(),
-                        Function.identity(),
-                        (first, second) -> first));
-        return fileIds.stream()
-                .map(ObjectId::toHexString)
-                .map(byId::get)
-                .filter(Objects::nonNull)
+    /** The caller's saved recordings, oldest first. */
+    public List<FileResponse> listFor(ObjectId ownerId) {
+        return files.findAllByOwnerIdAndStatusOrderByCreatedAtAscIdAsc(ownerId, RecordingStatus.ACTIVE)
+                .stream()
                 .map(FileResponse::from)
+                .toList();
+    }
+
+    public List<String> idsFor(ObjectId ownerId) {
+        return files.findActiveIdsByOwnerId(ownerId).stream()
+                .map(recording -> recording.getId().toHexString())
                 .toList();
     }
 

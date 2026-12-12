@@ -47,8 +47,8 @@ export interface TokenResponse {
 }
 
 export interface UploadFileResponse {
-  file_path: string;
-  url: string;
+  /** Passed back to /files/create; not a URL. */
+  storageKey: string;
 }
 
 export interface LabeledPrediction {

@@ -56,7 +56,7 @@ All configuration is environment driven; no secrets are committed.
 | `JWT_ISSUER` | `sleepsense` | `iss` claim value accepted by the token decoder |
 | `JWT_TTL_SECONDS` | `3600` | Access-token lifetime, also returned as `expiresIn` |
 | `JWT_CLOCK_SKEW_SECONDS` | `30` | Allowed clock drift when validating `exp`/`nbf` |
-| `ANALYSIS_BACKFILL_ON_STARTUP` | `true` | Scan existing `files` and create missing `analyses` at boot |
+| `ANALYSIS_BACKFILL_ON_STARTUP` | `false` | Create missing `analyses` for owned recordings at boot |
 | `MIGRATE_PLAINTEXT_PASSWORDS` | `false` | Re-hash legacy plaintext passwords on successful login |
 | `AUTH_RATE_LIMIT` | `10` | Login/register/token requests per client per minute (`0` disables) |
 | `UPLOAD_RATE_LIMIT` | `20` | Uploads and v1 ingests per client per minute (`0` disables) |
@@ -70,8 +70,12 @@ sets root logging to `WARN` and enables forwarded-header handling for reverse pr
 
 ## Legacy API parity
 
-All routes below are unauthenticated, exactly like the Express service, so the
-current frontend keeps working.
+`/health`, `/user/register` and `/user/login` are public. Every other route
+needs `Authorization: Bearer <token>` and returns `401` without it. There is no
+setting that opens them.
+
+The token decides whose data is used. A `userId` or `userID` in the body is
+optional and is never used to select data; naming another user returns `404`.
 
 | Method | Route | Success | Body |
 | --- | --- | --- | --- |
@@ -79,7 +83,7 @@ current frontend keeps working.
 | `POST` | `/user/register` | `201` | `{ "message": "User registered successfully", "user": { "_id", "name", "email", "files": [] } }` |
 | `POST` | `/user/login` | `200` | `{ "message": "Login successful", "user": { ... } }` |
 | `POST` | `/user/getUser` | `200` | `{ "user": { "_id", "name", "email", "files": [File] } }` |
-| `POST` | `/upload` | `200` | `{ "file_path": "C:/.../uploads/1712345678901.pt", "url": "/uploads/1712345678901.pt" }` |
+| `POST` | `/upload` | `200` | `{ "storageKey": "3f0c…-9a41.edf" }` |
 | `POST` | `/files/create` | `201` | `{ "message": "File uploaded successfully", "file": File }` |
 | `POST` | `/files/delete` | `200` | `{ "message": "File deleted successfully" }` |
 
@@ -88,7 +92,7 @@ current frontend keeps working.
 ```json
 {
   "_id": "507f1f77bcf86cd799439012",
-  "path": "/app/uploads/night-042.pt",
+  "path": "3f0c…-9a41.edf",
   "report": "…",
   "predictions": [0, 2, 2, 3],
   "sleepRating": "3.2",
@@ -100,7 +104,24 @@ current frontend keeps working.
 MongoDB collections are unchanged: `users` (`name`, `email`, `password`,
 `files[]`) and `files` (`path`, `report`, `predictions[]`, `sleepRating`,
 `createdAt`, `updatedAt`). ObjectIds are serialized as 24-character hex strings.
-Uploaded recordings are also served at `/uploads/**`.
+
+
+### Recording ownership
+
+| Field in `files` | Meaning |
+| --- | --- |
+| `ownerId` | User who uploaded it, taken from the token |
+| `status` | `PENDING` (uploaded, not saved), `ACTIVE`, `QUARANTINED` or `DELETING` |
+| `storageKey` | Random file name; pass it as `path` to `/files/create` |
+
+Only `ACTIVE` recordings are served, and only to their owner. `/files/create`
+accepts the caller's own pending upload, once. Analyses follow the same rule as
+their recording. Recordings have no public URL, and there is no download route
+yet.
+
+**Upgrading:** recordings saved before these fields existed have no owner, so
+they are hidden from everyone until their ownership is reviewed. They are not
+changed or deleted, and a user's `files[]` list is not treated as proof.
 
 ### Error responses
 
@@ -112,12 +133,12 @@ Legacy `message` values are preserved exactly:
 | Duplicate email | `400` | `User already exists` |
 | Login missing fields | `400` | `Email and password are required` |
 | Bad credentials | `400` | `Invalid credentials` |
-| `getUser` missing id | `400` | `UserID is required` |
+| Missing or invalid token | `401` | `Unauthorized` |
 | Unknown user | `404` | `User not found` |
 | File create missing fields | `400` | `All fields are required` |
 | File create invalid `predictions` | `400` | `Invalid predictions` |
 | File delete missing fields | `400` | `User ID and File ID are required` |
-| Unknown file, or a file owned by another user | `404` | `File not found` |
+| File that is unknown, unavailable or owned by another user | `404` | `File not found` |
 | Rate limited | `429` | `Too many requests. Please try again later.` |
 | Upload too large | `413` | `File too large. Maximum upload size is 250 MB.` |
 | Unexpected failure | `500` | `Server error` |
@@ -204,7 +225,7 @@ stable envelope, newest first, scoped to the token subject:
       "id": "507f…",
       "recordingId": "507f…",
       "fileName": "1712345678901.edf",
-      "filePath": "/app/uploads/1712345678901.edf",
+      "filePath": "1712345678901.edf",
       "totalEpochs": 960,
       "durationSeconds": 2880,
       "sleepRating": "7.5",
@@ -284,9 +305,10 @@ breaker still protects the dependency.
 
 ### Backfill
 
-History is populated lazily: the first list/detail call for a user copies any
-legacy `files` documents that have no matching `analyses` row. A startup scan
-(`ANALYSIS_BACKFILL_ON_STARTUP`) performs the same migration eagerly. The unique
+History is populated lazily: the first list/detail call for a user copies their
+own `ACTIVE` recordings that have no matching `analyses` row. An optional startup
+scan (`ANALYSIS_BACKFILL_ON_STARTUP`, off by default) does the same for every
+user. Neither assigns owners. The unique
 `(userId, recordingId)` index makes it idempotent, and repeated reads never
 duplicate rows. Backfilled rows use `source: "legacy-backfill"`; uploaded rows
 use `source: "ml"`.
@@ -305,7 +327,7 @@ them for parity:
   is re-hashed with BCrypt and saved.
 
 Compose enables the flag. The current Node backend also reads and writes BCrypt,
-so both can share a database; keep the flag **false** only while an older Node
+so either can read these passwords; keep the flag **false** only while an older Node
 deployment (before BCrypt support) still serves traffic.
 
 ## Security posture
@@ -336,8 +358,8 @@ deployment (before BCrypt support) still serves traffic.
 - Actuator health: `http://localhost:2000/actuator/health`
 
 The document declares a `bearerAuth` HTTP bearer scheme. Use **Authorize** in
-Swagger UI with a token from `POST /api/v1/auth/token` to call the `/api/v1`
-routes; legacy routes need no authorization.
+Swagger UI with a token from `POST /api/v1/auth/token` to call any
+route other than health, registration and login.
 
 ## Docker
 
@@ -365,8 +387,9 @@ docker compose up --build
 docker compose --profile legacy up --build
 ```
 
-It shares `./backend/uploads` with the Node and ML containers so recordings are
-visible to every service during the transition.
+It shares `./backend/uploads` with the ML container. The legacy Node API has no
+access to that folder or this database, listens on localhost only, and answers
+`410` on every recording route because it cannot check who is calling.
 
 ### Deployment notes
 
@@ -399,12 +422,16 @@ mvn -B test
   generation, non-retried 4xx, and 5xx mapping.
 - `LegacyParityIntegrationTest` and `AnalysisIntegrationTest` run the full
   register → login → upload → create → delete → health and JWT →
-  backfill → isolation flows against a real MongoDB via Testcontainers. Both are
-  annotated `@Testcontainers(disabledWithoutDocker = true)` so local runs
-  without Docker skip them instead of failing; CI runs them.
+  backfill → isolation flows against a real MongoDB.
+- `RecordingOwnershipIntegrationTest` has User B try every route to User A's
+  recording, and checks ownerless, pending, quarantined and deleting records.
 
-Local `mvn -B test` currently reports 63 tests, 0 failures, 3 skipped (the
-Testcontainers classes). CI runs the full `mvn -B verify`.
+The integration tests use a disposable Testcontainers database and are skipped
+without Docker. To run them without Docker, start an empty throwaway `mongod` and
+set `SLEEPSENSE_TEST_MONGO_URI=mongodb://127.0.0.1:<port>`. Port 27017 and
+non-local servers are refused.
+
+CI runs the full `mvn -B verify`.
 
 CI: `.github/workflows/backend-java.yml` runs `mvn verify` and builds the image
 on pull requests that touch `backend-java/**`.
