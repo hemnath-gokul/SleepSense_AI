@@ -17,7 +17,7 @@ import { EEGWaveformChart } from "../../components/charts/EEGWaveformChart";
 import { HypnogramChart } from "../../components/charts/HypnogramChart";
 import { StageDistributionChart } from "../../components/charts/StageDistributionChart";
 import { KpiCard } from "../../components/dashboard/KpiCard";
-import { StimulationCueCard } from "../../components/eeg/StimulationCueCard";
+import { EpochStageCard } from "../../components/eeg/EpochStageCard";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import {
@@ -74,7 +74,7 @@ const SleepAnalysisPage = () => {
       <EmptyState
         icon={<Activity className="h-5 w-5" />}
         title="No EEG analysis loaded"
-        description="Upload an EEG recording to inspect live 30-second waveforms, hypnogram timelines, stage durations, and stimulation current cues."
+        description="Upload an EEG recording to inspect live 30-second waveforms, hypnogram timelines, and stage durations."
         action={
           <Link to="/upload">
             <Button>
@@ -157,7 +157,7 @@ const SleepAnalysisPage = () => {
         </CardContent>
       </Card>
 
-      {/* Top Metrics + Stimulation Cue */}
+      {/* Top Metrics + Active Epoch */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiCard
           label="Sleep Rating"
@@ -181,7 +181,7 @@ const SleepAnalysisPage = () => {
           helper={`${formatMinutes(dominantStage.minutes)} min recorded`}
           icon={<Layers className="h-4 w-4" />}
         />
-        <StimulationCueCard
+        <EpochStageCard
           epochIndex={activeEpochIndex}
           totalEpochs={totalEpochs}
           stage={activeStage}

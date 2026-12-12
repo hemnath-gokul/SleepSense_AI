@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.sleepsense.common.safety.ReportSafety;
 import com.sleepsense.files.FileDocument;
 
 public record FileResponse(
@@ -19,7 +20,7 @@ public record FileResponse(
         return new FileResponse(
                 document.getId() == null ? null : document.getId().toHexString(),
                 document.getPath(),
-                document.getReport(),
+                ReportSafety.forDisplay(document.getReport()),
                 document.getPredictions() == null ? List.of() : document.getPredictions(),
                 document.getSleepRating(),
                 document.getCreatedAt(),

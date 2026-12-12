@@ -23,7 +23,7 @@ from .artifacts import ArtifactError, read_manifest, verify_artifact
 from .calibration import softmax
 from .config import AppConfig, ModelConfig, load_config
 from .data import window_matrix
-from .labels import EPOCH_SECONDS, NUM_CLASSES, STAGE_NAMES, current_value, stage_name
+from .labels import EPOCH_SECONDS, NUM_CLASSES, STAGE_NAMES, stage_name
 from .postprocess import smooth, to_log
 from .preprocessing import as_epoch_matrix, band_powers, model_epoch_samples, prepare_epochs
 from .security import allow_fallback, allowed_backends
@@ -54,7 +54,7 @@ class InferenceResult:
 
 
 def labeled_predictions(stages: np.ndarray) -> list[dict[str, str]]:
-    return [{"Label": stage_name(int(stage)), "currentValue": current_value(int(stage))} for stage in stages]
+    return [{"Label": stage_name(int(stage))} for stage in stages]
 
 
 def label_frequency(stages: np.ndarray) -> dict[str, float]:

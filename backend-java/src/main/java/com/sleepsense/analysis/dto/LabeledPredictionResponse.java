@@ -7,6 +7,5 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * can render either source without a translation layer.
  */
 public record LabeledPredictionResponse(
-        @JsonProperty("Label") String label,
-        String currentValue) {
+        @JsonProperty("Label") String label) {
 }

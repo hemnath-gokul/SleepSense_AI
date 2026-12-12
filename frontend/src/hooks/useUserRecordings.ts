@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getUserProfile } from "../api/auth";
 import { deleteRecordingFile } from "../api/files";
 import { getStoredUser } from "../utils/auth";
+import { reportForDisplay } from "../utils/reportSafety";
 import type { RecordingFile } from "../types";
 
 export const userRecordingsQueryKey = (userId?: string) =>
@@ -16,10 +17,12 @@ export const useUserRecordings = () => {
     queryFn: async () => {
       if (!userId) return { user: null, files: [] as RecordingFile[] };
       const res = await getUserProfile(userId);
-      const files = [...(res.user?.files ?? [])].sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
+      const files = (res.user?.files ?? [])
+        .map((file) => ({ ...file, report: reportForDisplay(file.report) }))
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
       return { user: res.user, files };
     },
     enabled: Boolean(userId),

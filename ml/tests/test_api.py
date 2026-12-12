@@ -98,7 +98,7 @@ def test_predict_keeps_legacy_fields(client, recording_file):
     assert body["total_trials"] == 8
     assert len(body["predictions"]) == 8
     assert all(isinstance(value, int) for value in body["predictions"])
-    assert body["labeled_preds"][0].keys() == {"Label", "currentValue"}
+    assert body["labeled_preds"][0].keys() == {"Label"}
     assert len(body["labeled_preds"]) == 8
     assert sum(body["label_frequency"].values()) == pytest.approx(8 * 30 / 60)
     assert body["label_frequency"] == label_frequency(np.array(body["predictions"]))

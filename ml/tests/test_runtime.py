@@ -12,7 +12,7 @@ import pytest
 
 from sleepsense.config import load_config
 from sleepsense.artifacts import ArtifactIntegrityError, write_manifest
-from sleepsense.labels import NUM_CLASSES, STAGE_NAMES, current_value, stage_name
+from sleepsense.labels import NUM_CLASSES, STAGE_NAMES, stage_name
 from sleepsense.runtime import (
     HEURISTIC_VERSION,
     LEGACY_VERSION,
@@ -26,15 +26,14 @@ from sleepsense.runtime import (
 from tests.helpers import make_epochs
 
 
-def test_health_labels_keep_legacy_shape():
+def test_labels_carry_only_the_stage_name():
     labels = labeled_predictions(np.array([0, 2, 4]))
     assert labels == [
-        {"Label": "Wake", "currentValue": "1-2"},
-        {"Label": "N2", "currentValue": "1-1.5"},
-        {"Label": "REM", "currentValue": "1-2"},
+        {"Label": "Wake"},
+        {"Label": "N2"},
+        {"Label": "REM"},
     ]
     assert stage_name(9) == "Unknown (9)"
-    assert current_value(9) == ""
 
 
 def test_label_frequency_is_minutes_per_stage():

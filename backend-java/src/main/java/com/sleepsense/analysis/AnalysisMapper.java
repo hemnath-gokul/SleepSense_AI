@@ -9,6 +9,7 @@ import java.util.Map;
 import com.sleepsense.analysis.dto.AnalysisDetailResponse;
 import com.sleepsense.analysis.dto.AnalysisSummaryResponse;
 import com.sleepsense.analysis.dto.LabeledPredictionResponse;
+import com.sleepsense.common.safety.ReportSafety;
 import com.sleepsense.files.FileDocument;
 import org.bson.types.ObjectId;
 import org.springframework.stereotype.Component;
@@ -84,9 +85,7 @@ public class AnalysisMapper {
     public AnalysisDetailResponse toDetail(AnalysisDocument document) {
         List<Integer> predictions = safePredictions(document);
         List<LabeledPredictionResponse> labeled = predictions.stream()
-                .map(stage -> new LabeledPredictionResponse(
-                        SleepMetricsCalculator.labelFor(stage),
-                        SleepMetricsCalculator.currentValueFor(stage)))
+                .map(stage -> new LabeledPredictionResponse(SleepMetricsCalculator.labelFor(stage)))
                 .toList();
         Map<String, Object> metrics = document.getMetrics() == null
                 ? SleepMetricsCalculator.compute(predictions)
@@ -97,7 +96,7 @@ public class AnalysisMapper {
                 hex(document.getRecordingId()),
                 document.getFileName(),
                 document.getFilePath(),
-                document.getReport(),
+                ReportSafety.forDisplay(document.getReport()),
                 predictions,
                 labeled,
                 SleepMetricsCalculator.labelFrequency(predictions),

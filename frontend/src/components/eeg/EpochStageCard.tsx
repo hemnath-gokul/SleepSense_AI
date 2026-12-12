@@ -1,22 +1,22 @@
-import { RefreshCw, Zap } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type { SleepStageMeta } from "../../types";
 import { getStageBadgeClasses } from "../../utils/sleepStages";
 import { Card, CardContent } from "../ui/Card";
 import { Button } from "../ui/Button";
 
-interface StimulationCueCardProps {
+interface EpochStageCardProps {
   epochIndex: number;
   totalEpochs: number;
   stage: SleepStageMeta;
   onCycleStage: () => void;
 }
 
-export const StimulationCueCard = ({
+export const EpochStageCard = ({
   epochIndex,
   totalEpochs,
   stage,
   onCycleStage,
-}: StimulationCueCardProps) => (
+}: EpochStageCardProps) => (
   <Card>
     <CardContent className="p-5 flex flex-col justify-between h-full gap-4">
       <div className="space-y-2">
@@ -37,14 +37,7 @@ export const StimulationCueCard = ({
         </p>
       </div>
 
-      <div className="space-y-2.5 pt-2 border-t border-line">
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-ink-muted">Stimulation Current</span>
-          <span className="inline-flex items-center gap-1 font-mono font-semibold text-ink">
-            <Zap className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            {stage.currentRangeMa} mA
-          </span>
-        </div>
+      <div className="pt-2 border-t border-line">
         <Button
           variant="outline"
           size="sm"

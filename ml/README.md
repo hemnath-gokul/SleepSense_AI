@@ -25,7 +25,7 @@ signal.
 ```
 api.py                 thin FastAPI layer (contract lives here)
 sleepsense/config.py   typed YAML config + env overrides
-sleepsense/labels.py   class names and legacy currentValue strings
+sleepsense/labels.py   class names, stage codes, and epoch timing
 sleepsense/preproc*    band-pass, z-score, 250 Hz decimation, band powers
 sleepsense/edf.py      dependency-free EDF/EDF+ reader/writer
 sleepsense/safe_format.py  .sseeg v1 reader/writer with strict schema

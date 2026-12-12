@@ -23,13 +23,6 @@ public final class SleepMetricsCalculator {
             3, "N3",
             4, "REM");
 
-    private static final Map<Integer, String> CURRENT_VALUES = Map.of(
-            0, "1-2",
-            1, "1-1.5",
-            2, "1-1.5",
-            3, "0.75-1.5",
-            4, "1-2");
-
     private static final String UNKNOWN = "Unknown";
 
     private SleepMetricsCalculator() {
@@ -109,10 +102,6 @@ public final class SleepMetricsCalculator {
 
     public static String labelFor(Integer stage) {
         return STAGE_LABELS.getOrDefault(stage, UNKNOWN);
-    }
-
-    public static String currentValueFor(Integer stage) {
-        return CURRENT_VALUES.getOrDefault(stage, "");
     }
 
     private static Integer firstIndex(List<Integer> stages, java.util.function.Predicate<Integer> predicate) {

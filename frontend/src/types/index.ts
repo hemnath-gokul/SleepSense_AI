@@ -8,7 +8,6 @@ export interface SleepStageMeta {
   label: string;
   shortLabel: string;
   description: string;
-  currentRangeMa: string;
   color: string;
   lightBadgeClass: string;
   darkBadgeClass: string;
@@ -54,7 +53,6 @@ export interface UploadFileResponse {
 
 export interface LabeledPrediction {
   Label: SleepStageKey;
-  currentValue: string;
 }
 
 export interface PredictResponse {

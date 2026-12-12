@@ -237,7 +237,7 @@ Authorization: Bearer …
 ```
 
 Returns the summary fields plus `report`, `predictions[]`,
-`labeledPredictions[{ "Label": "N2", "currentValue": "1-1.5" }]`, and a
+`labeledPredictions[{ "Label": "N2" }]`, and a
 recomputed `metrics` object:
 
 - `totalDurationSeconds` (30-second model epochs)

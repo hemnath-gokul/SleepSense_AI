@@ -513,9 +513,8 @@ const UploadPage = () => {
                 3. Output Artifacts
               </p>
               <p className="text-ink-muted leading-relaxed">
-                Produces Wake, N1, N2, N3, and REM classifications, mA
-                stimulation cues, overall sleep rating, and a plain-text Gemini
-                sleep report.
+                Produces Wake, N1, N2, N3, and REM classifications, an overall
+                sleep rating, and a plain-text Gemini sleep report.
               </p>
             </div>
           </CardContent>

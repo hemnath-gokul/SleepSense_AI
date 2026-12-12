@@ -9,6 +9,7 @@ available in air-gapped deployments and tests.
 from __future__ import annotations
 
 import os
+import re
 from collections import Counter
 
 import numpy as np
@@ -19,6 +20,26 @@ DISCLAIMER = (
     "This report is generated from an automated sleep-stage estimate and is not a "
     "medical diagnosis. Discuss sleep concerns with a qualified clinician."
 )
+
+# Generated text matching this is discarded: the project has no evidence for any
+# stimulation setting. Keep in step with ReportSafety.java and reportSafety.ts.
+_STIMULATION_ADVICE = re.compile(
+    r"\d\s*(?:m|\u00b5|\u03bc|u)a\b"
+    r"|\b(?:milli|micro)-?amp(?:s|eres?)?\b"
+    r"|\b(?:tdcs|tacs|tens)\s+(?:unit|device|session|therapy|stimulation)"
+    r"|\bt[da]cs\b"
+    r"|\b(?:electro|neuro)-?stimulat"
+    r"|\b(?:electric(?:al)?|transcranial|cranial|brain|nerve|current)\s+stimulat"
+    r"|\bstimulat(?:ion|ing|or)\s+(?:current|intensity|level|setting|cue|protocol|device|electrode)"
+    r"|\bcurrent\s+(?:of|at|between|intensity)\s+\d",
+    re.IGNORECASE,
+)
+
+
+def mentions_stimulation(text: str) -> bool:
+    """Whether report text refers to electrical stimulation or a current setting."""
+
+    return _STIMULATION_ADVICE.search(text) is not None
 
 
 def _stage_seconds(predictions: np.ndarray) -> dict[str, float]:
@@ -113,7 +134,8 @@ def _gemini_report(predictions: np.ndarray) -> tuple[str, str]:
         "You are writing a concise sleep summary for a consumer sleep-tracking app. "
         "The stages below are 30-second AASM-style epochs (W=Wake, N1/N2/N3, R=REM) "
         "estimated by a model from a single EEG channel. Use plain text only, no "
-        "markdown, no diagnosis, and mention that this is not medical advice.\n\n"
+        "markdown, no diagnosis, and mention that this is not medical advice. Do not "
+        "mention or recommend electrical stimulation, devices, or current settings.\n\n"
         f"Deterministic metrics: {metrics}\n\n"
         f"Stage sequence: {_compact_stages(predictions)}\n"
     )
@@ -121,6 +143,8 @@ def _gemini_report(predictions: np.ndarray) -> tuple[str, str]:
     text = (getattr(response, "text", "") or "").strip()
     if not text:
         raise RuntimeError("Gemini returned an empty report")
+    if mentions_stimulation(text):
+        raise RuntimeError("Gemini report mentioned electrical stimulation")
     return text, model_name
 
 

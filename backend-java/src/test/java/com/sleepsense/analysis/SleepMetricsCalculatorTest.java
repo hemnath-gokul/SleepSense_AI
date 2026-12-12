@@ -93,7 +93,6 @@ class SleepMetricsCalculatorTest {
         Map<String, Object> metrics = SleepMetricsCalculator.compute(List.of(0, 99));
 
         assertEquals("Unknown", SleepMetricsCalculator.labelFor(99));
-        assertEquals("", SleepMetricsCalculator.currentValueFor(99));
         assertEquals(30, durations(metrics).get("Unknown"));
     }
 
