@@ -55,3 +55,27 @@ Thumbs.db
 
 # Uploaded recordings are personal EEG
 backend/uploads/
+
+# Private audit and planning notes
+/SleepSense-Audit/
+
+# Credentials and keys
+credentials*.json
+service-account*.json
+client_secret*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+application-local.yml
+application-local.yaml
+application-secrets.yml
+
+# Uploaded recordings, any location
+uploads/
+
+# Backups and history-cleanup files
+*.bundle
+*.tar.gpg
+replacements.txt
