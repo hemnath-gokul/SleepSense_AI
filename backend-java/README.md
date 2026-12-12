@@ -58,6 +58,8 @@ All configuration is environment driven; no secrets are committed.
 | `JWT_CLOCK_SKEW_SECONDS` | `30` | Allowed clock drift when validating `exp`/`nbf` |
 | `ANALYSIS_BACKFILL_ON_STARTUP` | `false` | Create missing `analyses` for owned recordings at boot |
 | `DELETION_RECOVERY_ENABLED` | `false` | Finish interrupted recording deletions in the background |
+| `UNSAVED_UPLOAD_CLEANUP_ENABLED` | `false` | Remove uploads that were never saved |
+| `UNSAVED_UPLOAD_EXPIRE_AFTER` | `24h` | Age at which an unsaved upload expires (at least `1h`) |
 | `MIGRATE_PLAINTEXT_PASSWORDS` | `false` | Re-hash legacy plaintext passwords on successful login |
 | `AUTH_RATE_LIMIT` | `10` | Login/register/token requests per client per minute (`0` disables) |
 | `UPLOAD_RATE_LIMIT` | `20` | Uploads and v1 ingests per client per minute (`0` disables) |
@@ -140,8 +142,17 @@ user's reference and, last, the record. Every step can be repeated.
 
 With `DELETION_RECOVERY_ENABLED=true`, a job retries interrupted deletions every
 10 minutes: up to 50 recordings per run and 5 attempts each. It only touches
-deletions an owner started. After 5 attempts it logs an error and leaves the
+deletions that an owner or the cleanup below started. After 5 attempts it logs an error and leaves the
 recording hidden for a manual check.
+
+### Uploads that are never saved
+
+With `UNSAVED_UPLOAD_CLEANUP_ENABLED=true`, a job runs every 10 minutes and
+removes up to 50 `PENDING` uploads older than `UNSAVED_UPLOAD_EXPIRE_AFTER`. It
+uses the deletion steps above and finishes its own interrupted work. Saving and
+cleanup cannot both take the same upload; saving one that has been removed
+returns `404`. An expired upload whose file is shared or outside `UPLOAD_DIR`
+becomes `QUARANTINED` and its file is kept.
 
 **Upgrading:** recordings saved before these fields existed have no owner, so
 they are hidden from everyone until their ownership is reviewed. They are not

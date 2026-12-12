@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.abort;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.reset;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +27,8 @@ import com.sleepsense.analysis.AnalysisBackfillService;
 import com.sleepsense.analysis.AnalysisDocument;
 import com.sleepsense.analysis.AnalysisRepository;
 import com.sleepsense.common.error.ApiException;
+import com.sleepsense.files.RecordingDeletionService.CleanupResult;
+import com.sleepsense.files.dto.CreateFileRequest;
 import com.sleepsense.support.SampleRecording;
 import com.sleepsense.support.TestMongo;
 import com.sleepsense.user.UserDocument;
@@ -50,6 +54,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 @SpringBootTest
 class RecordingDeletionIntegrationTest {
 
+    private static final Duration EXPIRY = Duration.ofHours(24);
     private static final Path UPLOADS = temporaryDirectory();
 
     @Autowired private RecordingDeletionService deletions;
@@ -346,6 +351,165 @@ class RecordingDeletionIntegrationTest {
         deletions.discardIfDeleted(owner, recording.id());
 
         assertGone(owner, recording);
+    }
+
+    @Test
+    void cleanupRemovesOnlyExpiredUnsavedUploads() throws Exception {
+        Saved expired = upload(EXPIRY.plusMinutes(1));
+        Saved recent = upload(EXPIRY.minusMinutes(1));
+        Saved undated = upload(EXPIRY.plusDays(9));
+        set(undated, "createdAt", null);
+        Saved ownerless = upload(EXPIRY.plusDays(9));
+        set(ownerless, "ownerId", null);
+        List<Saved> kept = new ArrayList<>(List.of(recent, undated, ownerless));
+        for (String status : new String[] {"ACTIVE", "QUARANTINED", null}) {
+            Saved other = upload(EXPIRY.plusDays(9));
+            set(other, "status", status);
+            kept.add(other);
+        }
+
+        assertEquals(new CleanupResult(1, 0, 0), deletions.removeExpiredUploads(EXPIRY));
+        assertEquals(new CleanupResult(0, 0, 0), deletions.removeExpiredUploads(EXPIRY));
+
+        assertGone(owner, expired);
+        for (Saved upload : kept) {
+            assertTrue(Files.exists(upload.file()));
+            assertTrue(files.existsById(upload.id()));
+        }
+        save(recent);
+        assertTrue(Files.exists(recent.file()));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Step.class)
+    void anInterruptedCleanupResumes(Step step) throws Exception {
+        Saved upload = upload(EXPIRY.plusDays(1));
+        failAt(step);
+        assertEquals(new CleanupResult(0, 0, 1), deletions.removeExpiredUploads(EXPIRY));
+        reset(files, users, analyses, uploads);
+        assertStatus(404, () -> save(upload));
+        assertEquals(new CleanupResult(0, 0, 0), deletions.removeExpiredUploads(EXPIRY), "too soon to retry");
+        makeOld(upload);
+
+        assertEquals(new CleanupResult(1, 0, 0), deletions.removeExpiredUploads(EXPIRY));
+        assertGone(owner, upload);
+    }
+
+    @Test
+    void cleanupDoesNotResumeDeletionsStartedByAnOwner() throws Exception {
+        Saved recording = recording(owner);
+        interruptAt(Step.FILE, recording);
+        makeOld(recording);
+
+        assertEquals(new CleanupResult(0, 0, 0), deletions.removeExpiredUploads(EXPIRY));
+        assertTrue(Files.exists(recording.file()));
+    }
+
+    @Test
+    void anUploadIsEitherSavedOrRemovedNeverBoth() throws Exception {
+        for (int round = 0; round < 30; round++) {
+            Saved upload = upload(EXPIRY.plusDays(1));
+            Callable<Integer> cleanup = () -> deletions.removeExpiredUploads(EXPIRY).removed();
+            List<Integer> results = together(List.of(cleanup, () -> statusOf(() -> save(upload)), cleanup));
+            int removed = results.get(0) + results.get(2);
+
+            if (results.get(1) == 200) {
+                assertEquals(0, removed);
+                assertArrayEquals(SampleRecording.npy().getBytes(), Files.readAllBytes(upload.file()));
+                assertEquals(RecordingStatus.ACTIVE, files.findById(upload.id()).orElseThrow().getStatus());
+                deletions.delete(owner, upload.id());
+            } else {
+                assertEquals(404, results.get(1));
+                assertEquals(1, removed);
+                assertGone(owner, upload);
+            }
+        }
+    }
+
+    @Test
+    void anUploadSavedAfterCleanupListedItIsKept() throws Exception {
+        Saved upload = upload(EXPIRY.plusDays(1));
+        doAnswer(call -> {
+            save(upload);
+            return false;
+        }).when(files).existsAnotherWithFile(any(), any(), any());
+
+        assertEquals(new CleanupResult(0, 0, 0), deletions.removeExpiredUploads(EXPIRY));
+
+        assertTrue(Files.exists(upload.file()));
+        assertEquals(RecordingStatus.ACTIVE, files.findById(upload.id()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void sharedOrOutsideUploadsAreQuarantinedAndDoNotBlockTheRest() throws Exception {
+        Path outside = Files.createTempFile("sleepsense-outside-", ".npy");
+        try {
+            List<Saved> unsafe = new ArrayList<>();
+            for (Sharing sharing : Sharing.values()) {
+                Saved upload = upload(EXPIRY.plusDays(3));
+                share(upload, sharing);
+                unsafe.add(upload);
+            }
+            Saved traversal = upload(EXPIRY.plusDays(3));
+            set(traversal, "storageKey", "../" + outside.getFileName());
+            set(traversal, "path", outside.toString());
+            unsafe.add(traversal);
+            Saved ordinary = upload(EXPIRY.plusDays(1));
+
+            assertEquals(new CleanupResult(1, unsafe.size(), 0), deletions.removeExpiredUploads(EXPIRY));
+            assertEquals(new CleanupResult(0, 0, 0), deletions.removeExpiredUploads(EXPIRY));
+
+            assertGone(owner, ordinary);
+            assertTrue(Files.exists(outside));
+            for (Saved upload : unsafe) {
+                assertTrue(Files.exists(upload.file()));
+                assertEquals(RecordingStatus.QUARANTINED, files.findById(upload.id()).orElseThrow().getStatus());
+            }
+        } finally {
+            Files.deleteIfExists(outside);
+        }
+    }
+
+    @Test
+    void cleanupNeverFollowsALink() throws Exception {
+        Path outside = Files.createTempFile("sleepsense-outside-", ".npy");
+        try {
+            Saved upload = upload(EXPIRY.plusDays(1));
+            Files.delete(upload.file());
+            try {
+                Files.createSymbolicLink(upload.file(), outside);
+            } catch (IOException | UnsupportedOperationException error) {
+                abort("This machine does not allow creating symbolic links");
+            }
+            assertEquals(new CleanupResult(0, 0, 1), deletions.removeExpiredUploads(EXPIRY));
+            assertTrue(Files.exists(outside));
+        } finally {
+            Files.deleteIfExists(outside);
+        }
+    }
+
+    @Test
+    void cleanupHandlesALimitedBatch() throws Exception {
+        for (int index = 0; index <= RecordingDeletionService.RECOVERY_BATCH; index++) {
+            upload(EXPIRY.plusDays(1));
+        }
+        assertEquals(RecordingDeletionService.RECOVERY_BATCH, deletions.removeExpiredUploads(EXPIRY).removed());
+        assertEquals(1, deletions.removeExpiredUploads(EXPIRY).removed());
+    }
+
+    /** Uploads through the real service, then sets how long ago that happened. */
+    private Saved upload(Duration age) {
+        String key = fileService.upload(owner, SampleRecording.npy()).storageKey();
+        FileDocument stored = files.findByOwnerIdAndStorageKeyAndStatus(owner, key, RecordingStatus.PENDING)
+                .orElseThrow();
+        Saved upload = new Saved(stored.getId(), UPLOADS.resolve(key));
+        set(upload, "createdAt", Instant.now().minus(age));
+        return upload;
+    }
+
+    private void save(Saved upload) {
+        fileService.create(owner, new CreateFileRequest(
+                null, upload.file().getFileName().toString(), "Report", null, List.of(0)));
     }
 
     private void interruptAt(Step step, Saved recording) throws IOException {

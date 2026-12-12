@@ -1,8 +1,11 @@
 package com.sleepsense.common.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -18,8 +21,28 @@ import org.springframework.context.annotation.Configuration;
 class PropertiesBindingTest {
 
     @Configuration
-    @EnableConfigurationProperties({AppProperties.class, MlProperties.class})
+    @EnableConfigurationProperties({AppProperties.class, MlProperties.class, UnsavedUploadProperties.class})
     static class Config {
+    }
+
+    @Test
+    void unsavedUploadCleanupIsOffAndWaitsADayByDefault() {
+        new ApplicationContextRunner().withUserConfiguration(Config.class).run(context -> {
+            UnsavedUploadProperties uploads = context.getBean(UnsavedUploadProperties.class);
+            assertFalse(uploads.cleanupEnabled());
+            assertEquals(Duration.ofHours(24), uploads.expireAfter());
+        });
+    }
+
+    @Test
+    void unsavedUploadExpiryIsConfigurableButNeverTooShort() {
+        var runner = new ApplicationContextRunner().withUserConfiguration(Config.class);
+        runner.withPropertyValues("app.unsaved-uploads.expire-after=48h").run(context ->
+                assertEquals(Duration.ofHours(48), context.getBean(UnsavedUploadProperties.class).expireAfter()));
+        for (String unsafe : List.of("59m", "0s", "-24h")) {
+            runner.withPropertyValues("app.unsaved-uploads.expire-after=" + unsafe)
+                    .run(context -> assertNotNull(context.getStartupFailure(), unsafe));
+        }
     }
 
     @Test

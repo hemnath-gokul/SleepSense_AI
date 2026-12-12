@@ -36,8 +36,10 @@ public class FileDocument {
     private List<Integer> predictions = new ArrayList<>();
     private String sleepRating;
 
-    /** Set only when the owner asks for deletion; nothing else may be removed. */
+    /** Set when the owner asks for deletion or an unsaved upload expires; nothing else may be removed. */
     private Instant deletionRequestedAt;
+    /** True when the deletion came from an unsaved upload expiring. */
+    private Boolean expiredUpload;
     /** Automatic retries so far, so a deletion that cannot finish is not retried forever. */
     private Integer deletionAttempts;
 
@@ -116,6 +118,14 @@ public class FileDocument {
 
     public void setDeletionRequestedAt(Instant deletionRequestedAt) {
         this.deletionRequestedAt = deletionRequestedAt;
+    }
+
+    public Boolean getExpiredUpload() {
+        return expiredUpload;
+    }
+
+    public void setExpiredUpload(Boolean expiredUpload) {
+        this.expiredUpload = expiredUpload;
     }
 
     public Integer getDeletionAttempts() {

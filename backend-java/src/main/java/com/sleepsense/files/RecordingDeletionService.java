@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 
 import com.sleepsense.analysis.AnalysisRepository;
@@ -68,9 +69,9 @@ public class RecordingDeletionService {
     }
 
     /**
-     * Retries deletions that owners started and that then stopped part-way. One
-     * call handles at most {@link #RECOVERY_BATCH} recordings, and each recording
-     * is retried at most {@link #MAX_AUTOMATIC_ATTEMPTS} times.
+     * Retries deletions that started and then stopped part-way. One call handles
+     * at most {@link #RECOVERY_BATCH} recordings, and each recording is retried at
+     * most {@link #MAX_AUTOMATIC_ATTEMPTS} times.
      *
      * @return how many deletions were completed
      */
@@ -78,22 +79,78 @@ public class RecordingDeletionService {
         int completed = 0;
         for (FileDocument recording : files.findInterruptedDeletions(
                 MAX_AUTOMATIC_ATTEMPTS, now().minus(QUIET_PERIOD), PageRequest.of(0, RECOVERY_BATCH))) {
-            int attempts = recording.getDeletionAttempts();
-            try {
-                if (files.claimDeletionAttempt(recording.getId(), attempts, now()) == 0) {
-                    continue;
-                }
-                finish(recording);
+            if (retry(recording) == Outcome.COMPLETED) {
                 completed++;
-            } catch (IOException | RuntimeException error) {
-                logFailure(recording, error);
-                if (attempts + 1 >= MAX_AUTOMATIC_ATTEMPTS) {
-                    log.error("Gave up deleting recording {}; it stays hidden and needs a manual check",
-                            recording.getId());
-                }
             }
         }
         return completed;
+    }
+
+    /** What one cleanup run did. */
+    public record CleanupResult(int removed, int quarantined, int failed) {
+    }
+
+    /**
+     * Removes uploads that were never saved, finishing its own interrupted work
+     * first. One call handles at most {@link #RECOVERY_BATCH} uploads. An upload
+     * whose file is shared or outside the upload directory is quarantined and kept.
+     */
+    public CleanupResult removeExpiredUploads(Duration expireAfter) {
+        int removed = 0;
+        int quarantined = 0;
+        int failed = 0;
+        Instant createdBefore = now().minus(expireAfter);
+
+        List<FileDocument> interrupted = files.findInterruptedCleanups(
+                MAX_AUTOMATIC_ATTEMPTS, now().minus(QUIET_PERIOD), PageRequest.of(0, RECOVERY_BATCH));
+        for (FileDocument upload : interrupted) {
+            switch (retry(upload)) {
+                case COMPLETED -> removed++;
+                case FAILED -> failed++;
+                case TAKEN -> { }
+            }
+        }
+        int remaining = RECOVERY_BATCH - interrupted.size();
+        List<FileDocument> expired = remaining == 0 ? List.of()
+                : files.findExpiredUploads(createdBefore, PageRequest.of(0, remaining));
+        for (FileDocument upload : expired) {
+            try {
+                if (!isExclusive(upload)) {
+                    quarantined += (int) files.quarantineExpiredUpload(upload.getId(), createdBefore, now());
+                } else if (files.claimExpiredUpload(upload.getId(), createdBefore, now()) == 1) {
+                    finish(upload);
+                    removed++;
+                }
+            } catch (IOException | RuntimeException error) {
+                logFailure(upload, error);
+                failed++;
+            }
+        }
+        CleanupResult result = new CleanupResult(removed, quarantined, failed);
+        if (removed + quarantined + failed > 0) {
+            log.info("Unsaved upload cleanup: {} removed, {} quarantined, {} failed", removed, quarantined, failed);
+        }
+        return result;
+    }
+
+    private enum Outcome { COMPLETED, FAILED, TAKEN }
+
+    private Outcome retry(FileDocument recording) {
+        int attempts = recording.getDeletionAttempts();
+        try {
+            if (files.claimDeletionAttempt(recording.getId(), attempts, now()) == 0) {
+                return Outcome.TAKEN;
+            }
+            finish(recording);
+            return Outcome.COMPLETED;
+        } catch (IOException | RuntimeException error) {
+            logFailure(recording, error);
+            if (attempts + 1 >= MAX_AUTOMATIC_ATTEMPTS) {
+                log.error("Gave up deleting recording {}; it stays hidden and needs a manual check",
+                        recording.getId());
+            }
+            return Outcome.FAILED;
+        }
     }
 
     /**
@@ -121,6 +178,12 @@ public class RecordingDeletionService {
 
     /** Anything another record or user also refers to is left for manual review. */
     private void requireExclusive(FileDocument recording) {
+        if (!isExclusive(recording)) {
+            throw new ApiException(HttpStatus.CONFLICT, "This recording needs a manual check before it can be deleted");
+        }
+    }
+
+    private boolean isExclusive(FileDocument recording) {
         ObjectId id = recording.getId();
         ObjectId ownerId = recording.getOwnerId();
         String key = recording.getStorageKey();
@@ -129,8 +192,9 @@ public class RecordingDeletionService {
                 || analyses.existsByRecordingIdAndUserIdNot(id, ownerId)
                 || users.existsAnotherWithRecording(ownerId, id)) {
             log.warn("Refused to delete recording {}: its file is shared or outside the upload directory", id);
-            throw new ApiException(HttpStatus.CONFLICT, "This recording needs a manual check before it can be deleted");
+            return false;
         }
+        return true;
     }
 
     /** File system messages contain server paths, so only the error type is logged. */

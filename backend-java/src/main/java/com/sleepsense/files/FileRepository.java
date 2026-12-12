@@ -60,6 +60,28 @@ public interface FileRepository extends MongoRepository<FileDocument, ObjectId> 
             + "'deletionAttempts': { '$lt': ?0 }, 'updatedAt': { '$lt': ?1 } }", sort = "{ 'updatedAt': 1 }")
     List<FileDocument> findInterruptedDeletions(int maxAttempts, Instant quietSince, Pageable limit);
 
+    @Query(value = "{ 'status': 'DELETING', 'expiredUpload': true, 'deletionRequestedAt': { '$ne': null }, "
+            + "'deletionAttempts': { '$lt': ?0 }, 'updatedAt': { '$lt': ?1 } }", sort = "{ 'updatedAt': 1 }")
+    List<FileDocument> findInterruptedCleanups(int maxAttempts, Instant quietSince, Pageable limit);
+
+    /** An upload without an owner or a creation time never matches. */
+    @Query(value = "{ 'status': 'PENDING', 'ownerId': { '$ne': null }, 'createdAt': { '$lt': ?0 } }",
+            sort = "{ 'createdAt': 1 }")
+    List<FileDocument> findExpiredUploads(Instant createdBefore, Pageable limit);
+
+    /**
+     * Takes an expired upload for removal. This and {@link #claimPendingUpload}
+     * both require {@code PENDING}, so an upload is either saved or removed.
+     */
+    @Query("{ '_id': ?0, 'status': 'PENDING', 'ownerId': { '$ne': null }, 'createdAt': { '$lt': ?1 } }")
+    @Update("{ '$set': { 'status': 'DELETING', 'expiredUpload': true, 'deletionRequestedAt': ?2, "
+            + "'deletionAttempts': 0, 'updatedAt': ?2 } }")
+    long claimExpiredUpload(ObjectId id, Instant createdBefore, Instant now);
+
+    @Query("{ '_id': ?0, 'status': 'PENDING', 'createdAt': { '$lt': ?1 } }")
+    @Update("{ '$set': { 'status': 'QUARANTINED', 'updatedAt': ?2 } }")
+    long quarantineExpiredUpload(ObjectId id, Instant createdBefore, Instant now);
+
     /** Counts the attempt before it runs; only one worker can take each attempt. */
     @Query("{ '_id': ?0, 'status': 'DELETING', 'deletionAttempts': ?1 }")
     @Update("{ '$inc': { 'deletionAttempts': 1 }, '$set': { 'updatedAt': ?2 } }")

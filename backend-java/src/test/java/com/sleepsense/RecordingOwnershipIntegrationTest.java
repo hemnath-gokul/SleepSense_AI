@@ -30,6 +30,7 @@ import com.sleepsense.files.DeletionRecoveryJob;
 import com.sleepsense.files.FileDocument;
 import com.sleepsense.files.FileRepository;
 import com.sleepsense.files.RecordingStatus;
+import com.sleepsense.files.UnsavedUploadCleanupJob;
 import com.sleepsense.support.SampleRecording;
 import com.sleepsense.support.TestMongo;
 import com.sleepsense.user.UserDocument;
@@ -306,6 +307,7 @@ class RecordingOwnershipIntegrationTest {
     @Test
     void backgroundJobsAreOffByDefault() {
         assertEquals(0, context.getBeanNamesForType(DeletionRecoveryJob.class).length);
+        assertEquals(0, context.getBeanNamesForType(UnsavedUploadCleanupJob.class).length);
         assertFalse(context.getBeanNamesForType(AnalysisBackfillRunner.class).length > 0);
     }
 
