@@ -1,11 +1,27 @@
+const crypto = require("crypto");
+const bcrypt = require("bcryptjs");
 const User = require("../models/userModel");
+
+const BCRYPT_ROUNDS = 10;
+const isHashed = (value) => /^\$2[aby]\$/.test(value);
+
+// Accounts created before hashing still hold plaintext; they are accepted once
+// and upgraded on login. The Java API reads the same BCrypt format.
+const passwordMatches = async (candidate, stored) => {
+  if (isHashed(stored)) return bcrypt.compare(candidate, stored);
+  const a = crypto.createHash("sha256").update(candidate).digest();
+  const b = crypto.createHash("sha256").update(stored).digest();
+  return crypto.timingSafeEqual(a, b);
+};
+
+const isText = (value) => typeof value === "string" && value.length > 0;
 
 // Register User
 const registerUser = async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
-    if (!name || !email || !password) {
+    if (!isText(name) || !isText(email) || !isText(password)) {
       return res.status(400).json({ message: "All fields are required" });
     }
 
@@ -16,7 +32,11 @@ const registerUser = async (req, res) => {
     }
 
     // Create new user
-    const newUser = new User({ name, email, password });
+    const newUser = new User({
+      name,
+      email,
+      password: await bcrypt.hash(password, BCRYPT_ROUNDS),
+    });
     await newUser.save();
 
     res
@@ -32,7 +52,7 @@ const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (!isText(email) || !isText(password)) {
       return res
         .status(400)
         .json({ message: "Email and password are required" });
@@ -40,8 +60,13 @@ const loginUser = async (req, res) => {
 
     const user = await User.findOne({ email });
 
-    if (!user || user.password !== password) {
+    if (!user || !(await passwordMatches(password, user.password))) {
       return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    if (!isHashed(user.password)) {
+      user.password = await bcrypt.hash(password, BCRYPT_ROUNDS);
+      await user.save();
     }
 
     res.status(200).json({ message: "Login successful", user });

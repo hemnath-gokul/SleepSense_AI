@@ -1,0 +1,44 @@
+import { backendClient } from "./client";
+import type {
+  CreateFilePayload,
+  CreateFileResponse,
+  DeleteFilePayload,
+  UploadFileResponse,
+} from "../types";
+
+export const uploadRawEegFile = async (
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<UploadFileResponse> => {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const { data } = await backendClient.post<UploadFileResponse>("/upload", formData, {
+    onUploadProgress: (event) => {
+      if (onProgress && event.total) {
+        onProgress(Math.round((event.loaded * 100) / event.total));
+      }
+    },
+  });
+  return data;
+};
+
+export const createRecordingFile = async (
+  payload: CreateFilePayload
+): Promise<CreateFileResponse> => {
+  const { data } = await backendClient.post<CreateFileResponse>(
+    "/files/create",
+    payload
+  );
+  return data;
+};
+
+export const deleteRecordingFile = async (
+  payload: DeleteFilePayload
+): Promise<{ message: string }> => {
+  const { data } = await backendClient.post<{ message: string }>(
+    "/files/delete",
+    payload
+  );
+  return data;
+};

@@ -1,311 +1,437 @@
-from collections import Counter
-import io
+"""SleepSense inference API.
+
+Public contract (kept backward-compatible; new fields are additive):
+
+* ``GET /health``
+* ``POST /predict``            ``{file_path}`` + ``page``/``page_size``
+* ``POST /predict-upload``     multipart ``file`` + ``page``/``page_size``
+* ``POST /generate_sleep_report`` ``{predictions}``
+* ``POST /explain``            ``{file_path, epoch_index}`` (new)
+* ``GET /health/live``         liveness probe
+* ``GET /health/ready``        readiness probe (503 without a production model)
+
+Security posture:
+
+* ``.sseeg``/``.npy``/``.edf`` are the only public upload formats.
+* Legacy ``.pt`` pickle bundles require an internal service token plus the
+  explicit trusted-mode flags.
+* ``file_path`` input is only available to an internal service token and is
+  confined to ``ML_UPLOAD_ROOT``.
+* Compute endpoints are authenticated, rate-limited, and time-limited.
+
+Heavy libraries are imported lazily by :mod:`sleepsense.runtime`, so the
+process binds ``/health`` before torch loads.
+"""
+
+from __future__ import annotations
+
+import logging
 import os
+from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
-import google.generativeai as genai
 import numpy as np
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-import pywt
-import scipy.signal as signal
-from sklearn.preprocessing import StandardScaler
-import torch
-import torch.nn as nn
-from torch.utils.data import Dataset, DataLoader
 
-try:
+from sleepsense.config import load_config
+from sleepsense.data import (
+    PUBLIC_EXTENSIONS,
+    Recording,
+    UnsupportedRecordingError,
+    load_recording,
+    load_recording_bytes,
+)
+from sleepsense.labels import STAGE_NAMES
+from sleepsense.limits import LimitError, load_limits
+from sleepsense.report import fallback_report, generate_report
+from sleepsense.runtime import (
+    HEURISTIC_VERSION,
+    get_predictor,
+    label_frequency,
+    labeled_predictions,
+    model_status,
+)
+from sleepsense.safe_format import SafeFormatError
+from sleepsense.security import (
+    AuthContext,
+    InferenceBusy,
+    InferenceGuard,
+    InferenceTimeout,
+    RateLimitMiddleware,
+    SecurityError,
+    allow_fallback,
+    allow_legacy_pickle,
+    allow_path_input,
+    allowed_backends,
+    authenticate,
+    resolve_recording_path,
+    security_status,
+    trusted_mode,
+)
+
+try:  # optional local convenience: load ml/.env and the repo root .env
     from dotenv import load_dotenv
-    load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
+    _here = os.path.dirname(os.path.abspath(__file__))
+    load_dotenv(os.path.join(_here, ".env"))
     load_dotenv()
-except ImportError:
+except ImportError:  # dotenv is optional in minimal deployments
     pass
 
-# Bandpass filter using scipy
-def bandpass_filter(data, lowcut=0.5, highcut=50, fs=1000, order=4):
-    nyquist = 0.5 * fs
-    low = lowcut / nyquist
-    high = highcut / nyquist
-    b, a = signal.butter(order, [low, high], btype='band')
-    filtered_data = signal.lfilter(b, a, data, axis=-1)
-    return filtered_data
+logger = logging.getLogger(__name__)
+CONFIG = load_config()
+GUARD = InferenceGuard()
 
-# Fourier Transform Feature Extraction
-def fourier_transform(data):
-    # Apply FFT to the data and return the frequency spectrum
-    return np.abs(np.fft.fft(data, axis=-1))
+app = FastAPI(title="SleepSense ML API")
 
-# Wavelet Transform Feature Extraction
-def wavelet_transform(data, wavelet='cmor'):
-    coeffs, _ = pywt.dwt(data, wavelet)
-    return coeffs
 
-# Normalization (Standardization)
-def normalize_data(data):
-    scaler = StandardScaler()
-    return scaler.fit_transform(data.reshape(-1, data.shape[-1])).reshape(data.shape)
+def _origins() -> list[str]:
+    raw = os.getenv("ALLOWED_ORIGINS", "*").strip()
+    if not raw or raw == "*":
+        if os.getenv("ML_ALLOW_PUBLIC_CORS", "true").strip().lower() in {"0", "false", "no", "off"}:
+            return []
+        return ["*"]
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
-# Custom Dataset for EEG
-class EEGDataset(Dataset):
-    def __init__(self, samples, labels, transform=None):
-        self.samples = samples
-        self.labels = labels
-        self.transform = transform
 
-    def __len__(self):
-        return len(self.samples)
-
-    def __getitem__(self, idx):
-        sample = self.samples[idx]
-        label = self.labels[idx]
-        if self.transform:
-            sample = self.transform(sample)
-        return sample, label
-    
-class CNN_LSTM(nn.Module):
-    def __init__(self, input_channels=1, num_classes=2):
-        super(CNN_LSTM, self).__init__()
-        self.conv1 = nn.Conv1d(input_channels, 64, kernel_size=3, stride=1, padding=1)
-        self.pool = nn.MaxPool1d(kernel_size=2, stride=2)
-        self.lstm = nn.LSTM(64, 128, batch_first=True)
-        self.fc1 = nn.Linear(128, 256)
-        self.fc2 = nn.Linear(256, num_classes)
-
-    def forward(self, x):
-        x = self.pool(self.conv1(x))
-        x = x.permute(0, 2, 1)
-        x, _ = self.lstm(x)
-        x = x[:, -1, :]  
-        x = self.fc1(x)
-        x = self.fc2(x)
-        return x
-    
-torch.serialization.add_safe_globals([CNN_LSTM])
-
-model_path = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "cnn_lstm_model_weights.pth",
-)
-model = CNN_LSTM(1, 5)
-model.load_state_dict(
-    torch.load(model_path, map_location=torch.device("cpu"), weights_only=True)
-)
-model.eval()
-
-app = FastAPI()
-
-raw_origins = os.getenv("ALLOWED_ORIGINS", "*").strip()
-origins = (
-    [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
-    if raw_origins != "*"
-    else ["*"]
-)
-
-# Add CORS middleware
+_origins_value = _origins()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=origins != ["*"],
-    allow_methods=["*"],  # Allows all HTTP methods
-    allow_headers=["*"],  # Allows all headers
+    allow_origins=_origins_value,
+    allow_credentials=_origins_value != ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
-
-
-@app.get("/health")
-async def health():
-    return {"status": "ok"}
+app.add_middleware(RateLimitMiddleware)
 
 
 class EEGInput(BaseModel):
-    file_path: str  # Path to EEG data file
+    file_path: str
 
 
-def _run_prediction(eeg_data: dict, page: int, page_size: int):
-    if page < 1 or page_size < 1:
-        raise HTTPException(
-            status_code=400, detail="page and page_size must be >= 1"
-        )
-
-    samples = eeg_data["samples"]  # Shape: trials x 3000 x 1
-    labels = eeg_data["labels"]  # Shape: trials x 1
-
-    # Ensure that the page size doesn't exceed the number of available trials
-    num_trials = samples.shape[0]
-    if page_size > num_trials:
-        page_size = num_trials
-
-    # Calculate the indices for slicing
-    start_idx = (page - 1) * page_size
-    end_idx = start_idx + page_size
-
-    # Make sure we don't go out of bounds
-    if start_idx >= num_trials:
-        raise HTTPException(status_code=400, detail="Page number is too large")
-    if end_idx > num_trials:
-        end_idx = num_trials  # Cap end_idx to the total number of trials
-
-    # Slice the samples and labels to return only the trials for this page
-    page_samples = samples[start_idx:end_idx]
-    page_labels = labels[start_idx:end_idx]
-
-    # Apply filtering, feature extraction, and normalization
-    page_samples = bandpass_filter(page_samples)
-    page_samples = fourier_transform(page_samples)
-    page_samples = normalize_data(page_samples)
-
-    # Convert to DataLoader for inference
-    dataset = EEGDataset(page_samples, page_labels)
-    loader = DataLoader(dataset, batch_size=1, shuffle=False)
-
-    # Run prediction for the batch
-    page_predictions = []
-    model.eval()
-    with torch.no_grad():
-        for sample, _ in loader:
-            sample = sample.float().permute(0, 2, 1)
-            output = model(sample)
-            _, predicted = torch.max(output, 1)
-            page_predictions.append(predicted.item())
-
-    stage_labels = {
-        0: "Wake",
-        1: "N1",
-        2: "N2",
-        3: "N3",
-        4: "REM",
-    }
-    page_predictions_labels = [stage_labels[p] for p in page_predictions]
-
-    label_frequency = dict(Counter(page_predictions_labels))
-    label_frequency = {
-        key: (value * 3) / 60 for key, value in label_frequency.items()
-    }
-
-    current_labels = {
-        "Wake": "1-2",
-        "N1": "1-1.5",
-        "N2": "1-1.5",
-        "N3": "0.75-1.5",
-        "REM": "1-2",
-    }
-
-    final_prediction_labels = [
-        {"Label": p, "currentValue": current_labels[p]}
-        for p in page_predictions_labels
-    ]
-
-    raw_page_samples = samples[start_idx:end_idx, :]
-    if raw_page_samples.ndim == 3 and raw_page_samples.shape[-1] == 1:
-        raw_page_samples = raw_page_samples.squeeze(-1)
-
-    return {
-        "predictions": page_predictions,
-        "labeled_preds": final_prediction_labels,
-        "label_frequency": label_frequency,
-        "page": page,
-        "page_size": page_size,
-        "total_trials": num_trials,
-        "samples": raw_page_samples.tolist(),
-    }
-
-
-@app.post("/predict")
-async def predict(data: EEGInput, page: int = 1, page_size: int = 5000):
-    try:
-        file_path = os.path.normpath(data.file_path)
-        if not os.path.isfile(file_path):
-            raise HTTPException(
-                status_code=404, detail=f"EEG file not found: {file_path}"
-            )
-
-        eeg_data = torch.load(file_path, weights_only=False)
-        return _run_prediction(eeg_data, page, page_size)
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-
-@app.post("/predict-upload")
-async def predict_upload(
-    file: UploadFile = File(...), page: int = 1, page_size: int = 5000
-):
-    try:
-        contents = await file.read()
-        if not contents:
-            raise HTTPException(status_code=400, detail="Uploaded file is empty")
-
-        eeg_data = torch.load(io.BytesIO(contents), weights_only=False)
-        return _run_prediction(eeg_data, page, page_size)
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+class ExplainInput(BaseModel):
+    file_path: str
+    epoch_index: int = 0
 
 
 class SleepReportInput(BaseModel):
     predictions: list[int]
 
 
-generation_config = {
-    "temperature": 1,
-    "top_p": 0.95,
-    "top_k": 64,
-    "max_output_tokens": 1024,
-    "response_mime_type": "text/plain",
-}
+def _max_upload_bytes() -> int:
+    return load_limits().max_bytes
+
+
+async def _read_upload(file: UploadFile) -> bytes:
+    limits = load_limits()
+    declared = getattr(file, "size", None)
+    if declared is not None and declared > limits.max_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Uploaded file exceeds ML_MAX_UPLOAD_MB ({limits.max_megabytes} MB)",
+        )
+    chunks: list[bytes] = []
+    size = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        size += len(chunk)
+        if size > limits.max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Uploaded file exceeds ML_MAX_UPLOAD_MB ({limits.max_megabytes} MB)",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _production_ready(status: dict[str, object] | None = None) -> bool:
+    current = status if status is not None else model_status()
+    backend = str(current.get("backend") or "").lower()
+    return backend in allowed_backends()
+
+
+def _model_available(status: dict[str, object] | None = None) -> bool:
+    return _production_ready(status) or allow_fallback()
+
+
+def _prediction_mode(status: dict[str, object] | None = None) -> str:
+    current = status if status is not None else model_status()
+    mode = str(current.get("prediction_mode") or "").lower()
+    if mode in {"raw", "smoothed"}:
+        return mode
+    return "smoothed" if bool(current.get("smoothing")) else "raw"
+
+
+def _http_error(error: Exception) -> HTTPException:
+    if isinstance(error, HTTPException):
+        return error
+    if isinstance(error, SecurityError):
+        return HTTPException(status_code=error.status_code, detail=error.detail)
+    if isinstance(error, UnsupportedRecordingError):
+        return HTTPException(status_code=415, detail=str(error))
+    if isinstance(error, LimitError):
+        return HTTPException(status_code=413, detail=str(error))
+    if isinstance(error, FileNotFoundError):
+        return HTTPException(status_code=404, detail=str(error))
+    if isinstance(error, SafeFormatError):
+        return HTTPException(status_code=400, detail=str(error))
+    return HTTPException(status_code=400, detail=str(error))
+
+
+@app.exception_handler(SecurityError)
+async def _security_error_handler(_request: Request, error: SecurityError) -> JSONResponse:
+    return JSONResponse(status_code=error.status_code, content={"detail": error.detail})
+
+
+@app.get("/health")
+async def health():
+    status = model_status()
+    production_ready = _production_ready(status)
+    available = _model_available(status)
+    limits = load_limits()
+    return {
+        "status": "ok" if available else "degraded",
+        **status,
+        "ready": available,
+        "degraded": not production_ready,
+        "prediction_mode": _prediction_mode(status),
+        "supported_formats": list(PUBLIC_EXTENSIONS),
+        "legacy_formats": [".pt"],
+        "limits": {
+            "max_upload_mb": limits.max_megabytes,
+            "max_epochs": limits.max_epochs,
+            "max_recording_seconds": limits.max_seconds,
+        },
+        **security_status(),
+    }
+
+
+@app.get("/health/live")
+async def health_live():
+    return {"status": "ok"}
+
+
+@app.get("/health/ready")
+async def health_ready():
+    predictor = get_predictor()
+    status = predictor.describe()
+    available, reason = predictor.ready()
+    if available:
+        return {
+            "status": "ok",
+            "ready": True,
+            "model_version": status.get("model_version"),
+            "backend": status.get("backend"),
+            "prediction_mode": _prediction_mode(status),
+            "checksum_verified": status.get("checksum_verified"),
+            "fallback": reason or "none",
+        }
+    return JSONResponse(
+        status_code=503,
+        content={
+            "status": "degraded",
+            "ready": False,
+            "reason": reason or "No production model artifact is loaded",
+            "model_version": status.get("model_version"),
+            "backend": status.get("backend"),
+        },
+    )
+
+
+def _recording_for_path(file_path: str, auth: AuthContext) -> Recording:
+    if not allow_path_input():
+        raise HTTPException(status_code=403, detail="file_path input is disabled")
+    if auth.method == "jwt":
+        raise HTTPException(
+            status_code=403,
+            detail="Bearer tokens cannot supply a server file path; upload the file instead",
+        )
+    if auth.method not in {"none", "token"}:
+        raise HTTPException(status_code=403, detail="file_path input is not allowed")
+
+    limits = load_limits()
+    try:
+        path = resolve_recording_path(file_path, limits)
+    except SecurityError as error:
+        raise _http_error(error) from error
+
+    trusted = auth.is_internal and trusted_mode() and allow_legacy_pickle()
+    try:
+        return load_recording(path, CONFIG.preprocess, trusted=trusted, limits=limits)
+    except Exception as error:
+        raise _http_error(error) from error
+
+
+async def _predict_payload(recording: Recording, page: int, page_size: int) -> dict[str, object]:
+    if page < 1 or page_size < 1:
+        raise HTTPException(status_code=400, detail="page and page_size must be >= 1")
+    predictor = get_predictor()
+    ready, reason = predictor.ready()
+    if not ready:
+        raise HTTPException(
+            status_code=503,
+            detail=reason or "No production model artifact is loaded",
+        )
+
+    total_trials = len(recording)
+    if page_size > total_trials:
+        page_size = total_trials
+
+    start = (page - 1) * page_size
+    end = start + page_size
+    if start >= total_trials:
+        raise HTTPException(status_code=400, detail="Page number is too large")
+    end = min(end, total_trials)
+
+    try:
+        result = await GUARD.run(
+            predictor.predict_epochs, recording.samples, recording.digest
+        )
+    except InferenceTimeout as error:
+        raise HTTPException(status_code=504, detail=str(error)) from error
+    except InferenceBusy as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except Exception as error:
+        logger.exception("prediction failed")
+        raise HTTPException(status_code=500, detail=f"prediction failed: {error}") from error
+
+    page_predictions = result.predictions[start:end]
+    page_probabilities = result.probabilities[start:end]
+    page_confidence = result.confidence()[start:end]
+    page_raw = result.raw_predictions[start:end]
+    page_samples = recording.samples[start:end]
+
+    return {
+        "predictions": [int(value) for value in page_predictions],
+        "labeled_preds": labeled_predictions(page_predictions),
+        "label_frequency": label_frequency(page_predictions),
+        "page": page,
+        "page_size": page_size,
+        "total_trials": total_trials,
+        "samples": page_samples.tolist(),
+        # Additive Phase 5 fields.
+        "model_version": result.model_version,
+        "inference_backend": result.backend,
+        "temperature": result.temperature,
+        "smoothed": result.smoothed,
+        "prediction_mode": "smoothed" if result.smoothed else "raw",
+        "raw_predictions": [int(value) for value in page_raw],
+        "confidence": [round(float(value), 4) for value in page_confidence],
+        "probabilities": [
+            [round(float(probability), 4) for probability in row] for row in page_probabilities
+        ],
+        "class_labels": [STAGE_NAMES[index] for index in sorted(STAGE_NAMES)],
+        # Whole-recording stages, independent of the requested waveform page.
+        "all_predictions": [int(value) for value in result.predictions],
+        "total_label_frequency": label_frequency(result.predictions),
+    }
+
+
+@app.post("/predict")
+async def predict(
+    data: EEGInput,
+    page: int = 1,
+    page_size: int = 5000,
+    auth: AuthContext = Depends(authenticate),
+):
+    return await _predict_payload(_recording_for_path(data.file_path, auth), page, page_size)
+
+
+@app.post("/predict-upload")
+async def predict_upload(
+    file: UploadFile = File(...),
+    page: int = 1,
+    page_size: int = 5000,
+    auth: AuthContext = Depends(authenticate),
+):
+    contents = await _read_upload(file)
+    if not contents:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+
+    suffix = Path(file.filename or "").suffix.lower()
+    trusted = auth.is_internal and trusted_mode() and allow_legacy_pickle()
+    if suffix == ".pt" and not trusted:
+        raise HTTPException(
+            status_code=415,
+            detail="Legacy .pt uploads are disabled. Use .sseeg, .npy, or .edf.",
+        )
+    if suffix not in PUBLIC_EXTENSIONS and suffix != ".pt":
+        raise HTTPException(
+            status_code=415,
+            detail="Unsupported recording type. Use .sseeg, .npy, or .edf.",
+        )
+    try:
+        recording = load_recording_bytes(
+            contents,
+            file.filename or "upload.sseeg",
+            CONFIG.preprocess,
+            trusted=trusted,
+            limits=load_limits(),
+        )
+    except Exception as error:
+        raise _http_error(error) from error
+    return await _predict_payload(recording, page, page_size)
+
+
+@app.post("/explain")
+async def explain(
+    data: ExplainInput,
+    auth: AuthContext = Depends(authenticate),
+):
+    recording = _recording_for_path(data.file_path, auth)
+    predictor = get_predictor()
+    ready, reason = predictor.ready()
+    if not ready:
+        raise HTTPException(
+            status_code=503,
+            detail=reason or "No production model artifact is loaded",
+        )
+    try:
+        explanation = await GUARD.run(
+            predictor.explain, recording.samples, int(data.epoch_index)
+        )
+    except IndexError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except InferenceTimeout as error:
+        raise HTTPException(status_code=504, detail=str(error)) from error
+    except InferenceBusy as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except Exception as error:
+        logger.exception("explanation failed")
+        raise HTTPException(status_code=500, detail=f"explanation failed: {error}") from error
+    explanation["model_version"] = predictor.describe().get(
+        "model_version", HEURISTIC_VERSION
+    )
+    explanation["prediction_mode"] = _prediction_mode()
+    return explanation
 
 
 @app.post("/generate_sleep_report")
-async def generate_sleep_report(data: SleepReportInput):
+async def generate_sleep_report(
+    data: SleepReportInput,
+    auth: AuthContext = Depends(authenticate),
+):
+    if not data.predictions:
+        raise HTTPException(status_code=400, detail="predictions must not be empty")
+    max_epochs = load_limits().max_epochs
+    if len(data.predictions) > max_epochs:
+        raise HTTPException(
+            status_code=413,
+            detail=f"predictions exceeds ML_MAX_EPOCHS ({max_epochs})",
+        )
+    if any(value < 0 or value >= len(STAGE_NAMES) for value in data.predictions):
+        raise HTTPException(status_code=400, detail="predictions must be stage ids 0-4")
+
+    values = np.asarray(data.predictions, dtype=np.int64)
     try:
-        api_key = os.getenv("GEMINI_API_KEY", "").strip()
-        if not api_key or api_key == "your_gemini_api_key_here":
-            raise HTTPException(
-                status_code=503,
-                detail="GEMINI_API_KEY is not configured.",
-            )
-
-        genai.configure(api_key=api_key)
-        gen_model = genai.GenerativeModel(
-            model_name="gemini-2.5-flash",
-            generation_config=generation_config,
-        )
-
-        sleep_stage_map = {
-            0: "Wake",
-            1: "N1 (Light Sleep)",
-            2: "N2 (Light Sleep)",
-            3: "N3 (Deep Sleep)",
-            4: "REM Sleep",
+        return await GUARD.run(generate_report, values)
+    except InferenceTimeout:
+        return {
+            "sleep_report": fallback_report(values),
+            "source": "fallback-timeout",
+            "report_model": "deterministic-fallback",
         }
-        sleep_stages = [
-            sleep_stage_map.get(pred, f"Unknown ({pred})")
-            for pred in data.predictions
-        ]
-
-        time_based_sleep_stages = "\n".join(
-            [
-                f"Interval {i * 3}-{(i + 1) * 3} seconds: {stage}"
-                for i, stage in enumerate(sleep_stages)
-            ]
-        )
-
-        prompt = (
-            "The following is a sequence of sleep stages recorded at 3-second intervals. "
-            "Each prediction corresponds to a 3-second period of time. "
-            "Generate a detailed sleep report based on the following sleep stages:\n\n"
-            f"{time_based_sleep_stages}\n\n"
-            "Don't use markdown and give respone in plain text only."
-        )
-
-        response = gen_model.generate_content(prompt)
-
-        sleep_report = response.text.strip()
-
-        return {"sleep_report": sleep_report}
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))

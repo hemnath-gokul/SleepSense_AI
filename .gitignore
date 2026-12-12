@@ -14,6 +14,16 @@ __pycache__/
 *.pt
 *.pth
 !ml/cnn_lstm_model_weights.pth
+*.onnx
+
+# Generated ML runs / checkpoints (training output is not source)
+ml/runs/
+ml/artifacts/*
+!ml/artifacts/.gitkeep
+# Small, reviewable version metadata and the SHA-256 manifest are committed;
+# the .pt/.onnx binaries are installed from a verified release bundle.
+!ml/artifacts/*.json
+ml/.pytest_cache/
 
 # Environment / secrets
 .env
@@ -27,6 +37,13 @@ frontend/.env
 # Vite build output
 frontend/dist/
 
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Java / Maven
+backend-java/target/
+backend-java/uploads/
+
 # Logs
 npm-debug.log*
 yarn-debug.log*
@@ -35,3 +52,6 @@ yarn-error.log*
 # OS files
 .DS_Store
 Thumbs.db
+
+# Uploaded recordings are personal EEG
+backend/uploads/

@@ -1,0 +1,2015 @@
+{
+  "generated_at": "2026-12-11T07:38:51+00:00",
+  "protocol": "leave-one-recording-out with an inner validation recording",
+  "complete": true,
+  "recordings": [
+    "1740378992537.pt",
+    "1774598405124.pt",
+    "1774608234169.pt",
+    "1774608460703.pt",
+    "1796300944803.pt",
+    "1796384832952.pt",
+    "1796457302246.pt"
+  ],
+  "epochs": 8163,
+  "class_distribution": {
+    "Wake": 2052,
+    "N1": 377,
+    "N2": 3240,
+    "N3": 992,
+    "REM": 1502
+  },
+  "folds": [
+    {
+      "epoch_metrics": {
+        "accuracy": 0.7496,
+        "balanced_accuracy": 0.6284,
+        "macro_f1": 0.6347,
+        "weighted_f1": 0.7372,
+        "cohen_kappa": 0.6631,
+        "support": 591,
+        "per_class": {
+          "Wake": {
+            "precision": 0.9302,
+            "recall": 0.7143,
+            "f1": 0.8081,
+            "support": 112
+          },
+          "N1": {
+            "precision": 0.25,
+            "recall": 0.0571,
+            "f1": 0.093,
+            "support": 35
+          },
+          "N2": {
+            "precision": 0.6593,
+            "recall": 0.9519,
+            "f1": 0.779,
+            "support": 187
+          },
+          "N3": {
+            "precision": 0.9739,
+            "recall": 0.7226,
+            "f1": 0.8296,
+            "support": 155
+          },
+          "REM": {
+            "precision": 0.6339,
+            "recall": 0.6961,
+            "f1": 0.6636,
+            "support": 102
+          }
+        },
+        "confusion_matrix": [
+          [
+            80,
+            3,
+            5,
+            0,
+            24
+          ],
+          [
+            2,
+            2,
+            20,
+            1,
+            10
+          ],
+          [
+            0,
+            0,
+            178,
+            2,
+            7
+          ],
+          [
+            1,
+            0,
+            42,
+            112,
+            0
+          ],
+          [
+            3,
+            3,
+            25,
+            0,
+            71
+          ]
+        ]
+      },
+      "aasm_metrics": {
+        "accuracy": 0.6833,
+        "balanced_accuracy": 0.4673,
+        "macro_f1": 0.5202,
+        "weighted_f1": 0.6266,
+        "cohen_kappa": 0.353,
+        "support": 60,
+        "per_class": {
+          "Wake": {
+            "precision": 1.0,
+            "recall": 0.3333,
+            "f1": 0.5,
+            "support": 3
+          },
+          "N1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "N2": {
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "support": 34
+          },
+          "N3": {
+            "precision": 0.8,
+            "recall": 0.25,
+            "f1": 0.381,
+            "support": 16
+          },
+          "REM": {
+            "precision": 0.6667,
+            "recall": 0.2857,
+            "f1": 0.4,
+            "support": 7
+          }
+        },
+        "confusion_matrix": [
+          [
+            1,
+            0,
+            1,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            34,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            12,
+            4,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            1,
+            2
+          ]
+        ]
+      },
+      "raw": {
+        "accuracy": 0.7259,
+        "balanced_accuracy": 0.6483,
+        "macro_f1": 0.6539,
+        "weighted_f1": 0.7509,
+        "cohen_kappa": 0.6456,
+        "support": 591,
+        "per_class": {
+          "Wake": {
+            "precision": 0.9726,
+            "recall": 0.6339,
+            "f1": 0.7676,
+            "support": 112
+          },
+          "N1": {
+            "precision": 0.1379,
+            "recall": 0.3429,
+            "f1": 0.1967,
+            "support": 35
+          },
+          "N2": {
+            "precision": 0.801,
+            "recall": 0.8182,
+            "f1": 0.8095,
+            "support": 187
+          },
+          "N3": {
+            "precision": 0.9172,
+            "recall": 0.8581,
+            "f1": 0.8867,
+            "support": 155
+          },
+          "REM": {
+            "precision": 0.6316,
+            "recall": 0.5882,
+            "f1": 0.6091,
+            "support": 102
+          }
+        },
+        "confusion_matrix": [
+          [
+            71,
+            24,
+            2,
+            0,
+            15
+          ],
+          [
+            2,
+            12,
+            8,
+            1,
+            12
+          ],
+          [
+            0,
+            15,
+            153,
+            11,
+            8
+          ],
+          [
+            0,
+            3,
+            19,
+            133,
+            0
+          ],
+          [
+            0,
+            33,
+            9,
+            0,
+            60
+          ]
+        ]
+      },
+      "recording": "1740378992537.pt",
+      "epochs": 591,
+      "temperature": 0.8492,
+      "validation_recording": "1774598405124.pt",
+      "train_recordings": [
+        "1774608234169.pt",
+        "1774608460703.pt",
+        "1796300944803.pt",
+        "1796384832952.pt",
+        "1796457302246.pt"
+      ],
+      "best_epoch": 10
+    },
+    {
+      "epoch_metrics": {
+        "accuracy": 0.7467,
+        "balanced_accuracy": 0.6628,
+        "macro_f1": 0.6223,
+        "weighted_f1": 0.7304,
+        "cohen_kappa": 0.62,
+        "support": 687,
+        "per_class": {
+          "Wake": {
+            "precision": 0.6093,
+            "recall": 0.9583,
+            "f1": 0.7449,
+            "support": 96
+          },
+          "N1": {
+            "precision": 0.3043,
+            "recall": 0.1167,
+            "f1": 0.1687,
+            "support": 60
+          },
+          "N2": {
+            "precision": 0.8822,
+            "recall": 0.8365,
+            "f1": 0.8587,
+            "support": 367
+          },
+          "N3": {
+            "precision": 0.6974,
+            "recall": 0.8833,
+            "f1": 0.7794,
+            "support": 60
+          },
+          "REM": {
+            "precision": 0.6067,
+            "recall": 0.5192,
+            "f1": 0.5596,
+            "support": 104
+          }
+        },
+        "confusion_matrix": [
+          [
+            92,
+            1,
+            0,
+            0,
+            3
+          ],
+          [
+            20,
+            7,
+            13,
+            3,
+            17
+          ],
+          [
+            18,
+            7,
+            307,
+            20,
+            15
+          ],
+          [
+            0,
+            0,
+            7,
+            53,
+            0
+          ],
+          [
+            21,
+            8,
+            21,
+            0,
+            54
+          ]
+        ]
+      },
+      "aasm_metrics": {
+        "accuracy": 0.8986,
+        "balanced_accuracy": 0.4846,
+        "macro_f1": 0.3116,
+        "weighted_f1": 0.9091,
+        "cohen_kappa": 0.3338,
+        "support": 69,
+        "per_class": {
+          "Wake": {
+            "precision": 0.1667,
+            "recall": 1.0,
+            "f1": 0.2857,
+            "support": 1
+          },
+          "N1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "N2": {
+            "precision": 0.9839,
+            "recall": 0.9385,
+            "f1": 0.9606,
+            "support": 65
+          },
+          "N3": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "REM": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          }
+        },
+        "confusion_matrix": [
+          [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            0,
+            61,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            1,
+            0,
+            0
+          ]
+        ]
+      },
+      "raw": {
+        "accuracy": 0.6579,
+        "balanced_accuracy": 0.6526,
+        "macro_f1": 0.5952,
+        "weighted_f1": 0.6765,
+        "cohen_kappa": 0.5263,
+        "support": 687,
+        "per_class": {
+          "Wake": {
+            "precision": 0.6277,
+            "recall": 0.8958,
+            "f1": 0.7382,
+            "support": 96
+          },
+          "N1": {
+            "precision": 0.1624,
+            "recall": 0.3167,
+            "f1": 0.2147,
+            "support": 60
+          },
+          "N2": {
+            "precision": 0.9248,
+            "recall": 0.6703,
+            "f1": 0.7773,
+            "support": 367
+          },
+          "N3": {
+            "precision": 0.6374,
+            "recall": 0.9667,
+            "f1": 0.7682,
+            "support": 60
+          },
+          "REM": {
+            "precision": 0.5658,
+            "recall": 0.4135,
+            "f1": 0.4778,
+            "support": 104
+          }
+        },
+        "confusion_matrix": [
+          [
+            86,
+            8,
+            0,
+            0,
+            2
+          ],
+          [
+            16,
+            19,
+            7,
+            3,
+            15
+          ],
+          [
+            21,
+            54,
+            246,
+            30,
+            16
+          ],
+          [
+            0,
+            0,
+            2,
+            58,
+            0
+          ],
+          [
+            14,
+            36,
+            11,
+            0,
+            43
+          ]
+        ]
+      },
+      "recording": "1774598405124.pt",
+      "epochs": 687,
+      "temperature": 0.9794,
+      "validation_recording": "1774608234169.pt",
+      "train_recordings": [
+        "1740378992537.pt",
+        "1774608460703.pt",
+        "1796300944803.pt",
+        "1796384832952.pt",
+        "1796457302246.pt"
+      ],
+      "best_epoch": 18
+    },
+    {
+      "epoch_metrics": {
+        "accuracy": 0.7072,
+        "balanced_accuracy": 0.5608,
+        "macro_f1": 0.5659,
+        "weighted_f1": 0.7011,
+        "cohen_kappa": 0.595,
+        "support": 1899,
+        "per_class": {
+          "Wake": {
+            "precision": 0.9605,
+            "recall": 0.7095,
+            "f1": 0.8161,
+            "support": 685
+          },
+          "N1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 62
+          },
+          "N2": {
+            "precision": 0.5714,
+            "recall": 0.9242,
+            "f1": 0.7062,
+            "support": 554
+          },
+          "N3": {
+            "precision": 0.9181,
+            "recall": 0.6331,
+            "f1": 0.7494,
+            "support": 248
+          },
+          "REM": {
+            "precision": 0.5802,
+            "recall": 0.5371,
+            "f1": 0.5579,
+            "support": 350
+          }
+        },
+        "confusion_matrix": [
+          [
+            486,
+            0,
+            123,
+            10,
+            66
+          ],
+          [
+            8,
+            0,
+            17,
+            0,
+            37
+          ],
+          [
+            4,
+            1,
+            512,
+            4,
+            33
+          ],
+          [
+            0,
+            0,
+            91,
+            157,
+            0
+          ],
+          [
+            8,
+            1,
+            153,
+            0,
+            188
+          ]
+        ]
+      },
+      "aasm_metrics": {
+        "accuracy": 0.3947,
+        "balanced_accuracy": 0.2429,
+        "macro_f1": 0.1696,
+        "weighted_f1": 0.3489,
+        "cohen_kappa": 0.13,
+        "support": 190,
+        "per_class": {
+          "Wake": {
+            "precision": 0.931,
+            "recall": 0.2348,
+            "f1": 0.375,
+            "support": 115
+          },
+          "N1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "N2": {
+            "precision": 0.3117,
+            "recall": 0.9796,
+            "f1": 0.4729,
+            "support": 49
+          },
+          "N3": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 7
+          },
+          "REM": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 18
+          }
+        },
+        "confusion_matrix": [
+          [
+            27,
+            0,
+            82,
+            2,
+            4
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            48,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            7,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            17,
+            0,
+            0
+          ]
+        ]
+      },
+      "raw": {
+        "accuracy": 0.7504,
+        "balanced_accuracy": 0.6717,
+        "macro_f1": 0.6543,
+        "weighted_f1": 0.7716,
+        "cohen_kappa": 0.6714,
+        "support": 1899,
+        "per_class": {
+          "Wake": {
+            "precision": 0.9859,
+            "recall": 0.7168,
+            "f1": 0.8301,
+            "support": 685
+          },
+          "N1": {
+            "precision": 0.0755,
+            "recall": 0.1935,
+            "f1": 0.1086,
+            "support": 62
+          },
+          "N2": {
+            "precision": 0.8104,
+            "recall": 0.787,
+            "f1": 0.7985,
+            "support": 554
+          },
+          "N3": {
+            "precision": 0.8256,
+            "recall": 0.9355,
+            "f1": 0.8771,
+            "support": 248
+          },
+          "REM": {
+            "precision": 0.6005,
+            "recall": 0.7257,
+            "f1": 0.6572,
+            "support": 350
+          }
+        },
+        "confusion_matrix": [
+          [
+            491,
+            72,
+            32,
+            13,
+            77
+          ],
+          [
+            3,
+            12,
+            9,
+            0,
+            38
+          ],
+          [
+            1,
+            27,
+            436,
+            36,
+            54
+          ],
+          [
+            1,
+            1,
+            14,
+            232,
+            0
+          ],
+          [
+            2,
+            47,
+            47,
+            0,
+            254
+          ]
+        ]
+      },
+      "recording": "1774608234169.pt",
+      "epochs": 1899,
+      "temperature": 1.8803,
+      "validation_recording": "1774608460703.pt",
+      "train_recordings": [
+        "1740378992537.pt",
+        "1774598405124.pt",
+        "1796300944803.pt",
+        "1796384832952.pt",
+        "1796457302246.pt"
+      ],
+      "best_epoch": 15
+    },
+    {
+      "epoch_metrics": {
+        "accuracy": 0.5684,
+        "balanced_accuracy": 0.5124,
+        "macro_f1": 0.4465,
+        "weighted_f1": 0.5652,
+        "cohen_kappa": 0.4062,
+        "support": 519,
+        "per_class": {
+          "Wake": {
+            "precision": 0.3899,
+            "recall": 0.8158,
+            "f1": 0.5277,
+            "support": 76
+          },
+          "N1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 9
+          },
+          "N2": {
+            "precision": 0.7727,
+            "recall": 0.5056,
+            "f1": 0.6112,
+            "support": 269
+          },
+          "N3": {
+            "precision": 0.4737,
+            "recall": 0.875,
+            "f1": 0.6146,
+            "support": 72
+          },
+          "REM": {
+            "precision": 0.6939,
+            "recall": 0.3656,
+            "f1": 0.4789,
+            "support": 93
+          }
+        },
+        "confusion_matrix": [
+          [
+            62,
+            0,
+            5,
+            6,
+            3
+          ],
+          [
+            6,
+            0,
+            1,
+            0,
+            2
+          ],
+          [
+            59,
+            1,
+            136,
+            63,
+            10
+          ],
+          [
+            4,
+            0,
+            5,
+            63,
+            0
+          ],
+          [
+            28,
+            1,
+            29,
+            1,
+            34
+          ]
+        ]
+      },
+      "aasm_metrics": {
+        "accuracy": 0.4038,
+        "balanced_accuracy": 0.461,
+        "macro_f1": 0.2688,
+        "weighted_f1": 0.5081,
+        "cohen_kappa": 0.0783,
+        "support": 52,
+        "per_class": {
+          "Wake": {
+            "precision": 0.15,
+            "recall": 1.0,
+            "f1": 0.2609,
+            "support": 3
+          },
+          "N1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "N2": {
+            "precision": 0.9474,
+            "recall": 0.383,
+            "f1": 0.5455,
+            "support": 47
+          },
+          "N3": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "REM": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          }
+        },
+        "confusion_matrix": [
+          [
+            3,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            16,
+            1,
+            18,
+            11,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            1,
+            0,
+            0
+          ]
+        ]
+      },
+      "raw": {
+        "accuracy": 0.4181,
+        "balanced_accuracy": 0.5741,
+        "macro_f1": 0.4022,
+        "weighted_f1": 0.4152,
+        "cohen_kappa": 0.2946,
+        "support": 519,
+        "per_class": {
+          "Wake": {
+            "precision": 0.4741,
+            "recall": 0.7237,
+            "f1": 0.5729,
+            "support": 76
+          },
+          "N1": {
+            "precision": 0.0577,
+            "recall": 0.6667,
+            "f1": 0.1062,
+            "support": 9
+          },
+          "N2": {
+            "precision": 0.76,
+            "recall": 0.2119,
+            "f1": 0.3314,
+            "support": 269
+          },
+          "N3": {
+            "precision": 0.3801,
+            "recall": 0.9028,
+            "f1": 0.535,
+            "support": 72
+          },
+          "REM": {
+            "precision": 0.6415,
+            "recall": 0.3656,
+            "f1": 0.4658,
+            "support": 93
+          }
+        },
+        "confusion_matrix": [
+          [
+            55,
+            7,
+            3,
+            6,
+            5
+          ],
+          [
+            1,
+            6,
+            1,
+            0,
+            1
+          ],
+          [
+            40,
+            60,
+            57,
+            99,
+            13
+          ],
+          [
+            2,
+            5,
+            0,
+            65,
+            0
+          ],
+          [
+            18,
+            26,
+            14,
+            1,
+            34
+          ]
+        ]
+      },
+      "recording": "1774608460703.pt",
+      "epochs": 519,
+      "temperature": 1.288,
+      "validation_recording": "1796300944803.pt",
+      "train_recordings": [
+        "1740378992537.pt",
+        "1774598405124.pt",
+        "1774608234169.pt",
+        "1796384832952.pt",
+        "1796457302246.pt"
+      ],
+      "best_epoch": 18
+    },
+    {
+      "epoch_metrics": {
+        "accuracy": 0.712,
+        "balanced_accuracy": 0.6606,
+        "macro_f1": 0.6121,
+        "weighted_f1": 0.7058,
+        "cohen_kappa": 0.5992,
+        "support": 559,
+        "per_class": {
+          "Wake": {
+            "precision": 0.7935,
+            "recall": 0.8795,
+            "f1": 0.8343,
+            "support": 83
+          },
+          "N1": {
+            "precision": 0.2308,
+            "recall": 0.0938,
+            "f1": 0.1333,
+            "support": 32
+          },
+          "N2": {
+            "precision": 0.8433,
+            "recall": 0.688,
+            "f1": 0.7578,
+            "support": 266
+          },
+          "N3": {
+            "precision": 0.5098,
+            "recall": 0.9286,
+            "f1": 0.6582,
+            "support": 56
+          },
+          "REM": {
+            "precision": 0.6444,
+            "recall": 0.7131,
+            "f1": 0.677,
+            "support": 122
+          }
+        },
+        "confusion_matrix": [
+          [
+            73,
+            1,
+            2,
+            2,
+            5
+          ],
+          [
+            2,
+            3,
+            12,
+            0,
+            15
+          ],
+          [
+            4,
+            4,
+            183,
+            47,
+            28
+          ],
+          [
+            0,
+            0,
+            4,
+            52,
+            0
+          ],
+          [
+            13,
+            5,
+            16,
+            1,
+            87
+          ]
+        ]
+      },
+      "aasm_metrics": {
+        "accuracy": 0.7143,
+        "balanced_accuracy": 0.6653,
+        "macro_f1": 0.5918,
+        "weighted_f1": 0.7657,
+        "cohen_kappa": 0.2872,
+        "support": 56,
+        "per_class": {
+          "Wake": {
+            "precision": 0.4,
+            "recall": 0.6667,
+            "f1": 0.5,
+            "support": 3
+          },
+          "N1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "N2": {
+            "precision": 0.9211,
+            "recall": 0.7292,
+            "f1": 0.814,
+            "support": 48
+          },
+          "N3": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "REM": {
+            "precision": 0.375,
+            "recall": 0.6,
+            "f1": 0.4615,
+            "support": 5
+          }
+        },
+        "confusion_matrix": [
+          [
+            2,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            3,
+            0,
+            35,
+            5,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2,
+            0,
+            3
+          ]
+        ]
+      },
+      "raw": {
+        "accuracy": 0.6029,
+        "balanced_accuracy": 0.6358,
+        "macro_f1": 0.5637,
+        "weighted_f1": 0.6229,
+        "cohen_kappa": 0.4875,
+        "support": 559,
+        "per_class": {
+          "Wake": {
+            "precision": 0.8533,
+            "recall": 0.7711,
+            "f1": 0.8101,
+            "support": 83
+          },
+          "N1": {
+            "precision": 0.1268,
+            "recall": 0.2812,
+            "f1": 0.1748,
+            "support": 32
+          },
+          "N2": {
+            "precision": 0.8936,
+            "recall": 0.4737,
+            "f1": 0.6192,
+            "support": 266
+          },
+          "N3": {
+            "precision": 0.403,
+            "recall": 0.9643,
+            "f1": 0.5684,
+            "support": 56
+          },
+          "REM": {
+            "precision": 0.6087,
+            "recall": 0.6885,
+            "f1": 0.6462,
+            "support": 122
+          }
+        },
+        "confusion_matrix": [
+          [
+            64,
+            12,
+            0,
+            4,
+            3
+          ],
+          [
+            1,
+            9,
+            7,
+            0,
+            15
+          ],
+          [
+            5,
+            25,
+            126,
+            74,
+            36
+          ],
+          [
+            0,
+            0,
+            2,
+            54,
+            0
+          ],
+          [
+            5,
+            25,
+            6,
+            2,
+            84
+          ]
+        ]
+      },
+      "recording": "1796300944803.pt",
+      "epochs": 559,
+      "temperature": 1.1944,
+      "validation_recording": "1796384832952.pt",
+      "train_recordings": [
+        "1740378992537.pt",
+        "1774598405124.pt",
+        "1774608234169.pt",
+        "1774608460703.pt",
+        "1796457302246.pt"
+      ],
+      "best_epoch": 16
+    },
+    {
+      "epoch_metrics": {
+        "accuracy": 0.7187,
+        "balanced_accuracy": 0.6106,
+        "macro_f1": 0.5978,
+        "weighted_f1": 0.7014,
+        "cohen_kappa": 0.5909,
+        "support": 1966,
+        "per_class": {
+          "Wake": {
+            "precision": 0.815,
+            "recall": 0.7139,
+            "f1": 0.7611,
+            "support": 395
+          },
+          "N1": {
+            "precision": 0.3077,
+            "recall": 0.0301,
+            "f1": 0.0548,
+            "support": 133
+          },
+          "N2": {
+            "precision": 0.7892,
+            "recall": 0.8106,
+            "f1": 0.7998,
+            "support": 887
+          },
+          "N3": {
+            "precision": 0.7165,
+            "recall": 0.7647,
+            "f1": 0.7398,
+            "support": 119
+          },
+          "REM": {
+            "precision": 0.5571,
+            "recall": 0.7338,
+            "f1": 0.6334,
+            "support": 432
+          }
+        },
+        "confusion_matrix": [
+          [
+            282,
+            7,
+            50,
+            9,
+            47
+          ],
+          [
+            14,
+            4,
+            42,
+            0,
+            73
+          ],
+          [
+            9,
+            0,
+            719,
+            27,
+            132
+          ],
+          [
+            1,
+            0,
+            27,
+            91,
+            0
+          ],
+          [
+            40,
+            2,
+            73,
+            0,
+            317
+          ]
+        ]
+      },
+      "aasm_metrics": {
+        "accuracy": 0.7056,
+        "balanced_accuracy": 0.4959,
+        "macro_f1": 0.4949,
+        "weighted_f1": 0.7146,
+        "cohen_kappa": 0.2054,
+        "support": 197,
+        "per_class": {
+          "Wake": {
+            "precision": 0.4286,
+            "recall": 0.3529,
+            "f1": 0.3871,
+            "support": 17
+          },
+          "N1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "N2": {
+            "precision": 0.8333,
+            "recall": 0.8013,
+            "f1": 0.817,
+            "support": 156
+          },
+          "N3": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "REM": {
+            "precision": 0.2424,
+            "recall": 0.3333,
+            "f1": 0.2807,
+            "support": 24
+          }
+        },
+        "confusion_matrix": [
+          [
+            6,
+            0,
+            10,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            7,
+            0,
+            125,
+            0,
+            24
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            15,
+            0,
+            8
+          ]
+        ]
+      },
+      "raw": {
+        "accuracy": 0.6556,
+        "balanced_accuracy": 0.6364,
+        "macro_f1": 0.5953,
+        "weighted_f1": 0.6676,
+        "cohen_kappa": 0.532,
+        "support": 1966,
+        "per_class": {
+          "Wake": {
+            "precision": 0.7893,
+            "recall": 0.6354,
+            "f1": 0.7041,
+            "support": 395
+          },
+          "N1": {
+            "precision": 0.1615,
+            "recall": 0.1955,
+            "f1": 0.1769,
+            "support": 133
+          },
+          "N2": {
+            "precision": 0.8943,
+            "recall": 0.6392,
+            "f1": 0.7456,
+            "support": 887
+          },
+          "N3": {
+            "precision": 0.6188,
+            "recall": 0.9412,
+            "f1": 0.7467,
+            "support": 119
+          },
+          "REM": {
+            "precision": 0.4955,
+            "recall": 0.7708,
+            "f1": 0.6033,
+            "support": 432
+          }
+        },
+        "confusion_matrix": [
+          [
+            251,
+            68,
+            18,
+            18,
+            40
+          ],
+          [
+            11,
+            26,
+            18,
+            0,
+            78
+          ],
+          [
+            11,
+            37,
+            567,
+            51,
+            221
+          ],
+          [
+            1,
+            0,
+            6,
+            112,
+            0
+          ],
+          [
+            44,
+            30,
+            25,
+            0,
+            333
+          ]
+        ]
+      },
+      "recording": "1796384832952.pt",
+      "epochs": 1966,
+      "temperature": 1.3402,
+      "validation_recording": "1796457302246.pt",
+      "train_recordings": [
+        "1740378992537.pt",
+        "1774598405124.pt",
+        "1774608234169.pt",
+        "1774608460703.pt",
+        "1796300944803.pt"
+      ],
+      "best_epoch": 22
+    },
+    {
+      "epoch_metrics": {
+        "accuracy": 0.6339,
+        "balanced_accuracy": 0.4778,
+        "macro_f1": 0.4959,
+        "weighted_f1": 0.6257,
+        "cohen_kappa": 0.4752,
+        "support": 1942,
+        "per_class": {
+          "Wake": {
+            "precision": 0.9811,
+            "recall": 0.514,
+            "f1": 0.6746,
+            "support": 605
+          },
+          "N1": {
+            "precision": 0.0556,
+            "recall": 0.0217,
+            "f1": 0.0312,
+            "support": 46
+          },
+          "N2": {
+            "precision": 0.5638,
+            "recall": 0.9085,
+            "f1": 0.6958,
+            "support": 710
+          },
+          "N3": {
+            "precision": 0.8696,
+            "recall": 0.4965,
+            "f1": 0.6321,
+            "support": 282
+          },
+          "REM": {
+            "precision": 0.4437,
+            "recall": 0.4482,
+            "f1": 0.4459,
+            "support": 299
+          }
+        },
+        "confusion_matrix": [
+          [
+            311,
+            7,
+            177,
+            4,
+            106
+          ],
+          [
+            2,
+            1,
+            24,
+            0,
+            19
+          ],
+          [
+            3,
+            2,
+            645,
+            17,
+            43
+          ],
+          [
+            0,
+            0,
+            142,
+            140,
+            0
+          ],
+          [
+            1,
+            8,
+            156,
+            0,
+            134
+          ]
+        ]
+      },
+      "aasm_metrics": {
+        "accuracy": 0.5641,
+        "balanced_accuracy": 0.2685,
+        "macro_f1": 0.2184,
+        "weighted_f1": 0.4443,
+        "cohen_kappa": 0.0909,
+        "support": 195,
+        "per_class": {
+          "Wake": {
+            "precision": 1.0,
+            "recall": 0.0833,
+            "f1": 0.1538,
+            "support": 72
+          },
+          "N1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "N2": {
+            "precision": 0.5652,
+            "recall": 0.9905,
+            "f1": 0.7197,
+            "support": 105
+          },
+          "N3": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 10
+          },
+          "REM": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 8
+          }
+        },
+        "confusion_matrix": [
+          [
+            6,
+            0,
+            62,
+            0,
+            4
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            104,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            10,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            8,
+            0,
+            0
+          ]
+        ]
+      },
+      "raw": {
+        "accuracy": 0.5968,
+        "balanced_accuracy": 0.5396,
+        "macro_f1": 0.5252,
+        "weighted_f1": 0.645,
+        "cohen_kappa": 0.4742,
+        "support": 1942,
+        "per_class": {
+          "Wake": {
+            "precision": 0.9839,
+            "recall": 0.5058,
+            "f1": 0.6681,
+            "support": 605
+          },
+          "N1": {
+            "precision": 0.0429,
+            "recall": 0.3696,
+            "f1": 0.0769,
+            "support": 46
+          },
+          "N2": {
+            "precision": 0.6987,
+            "recall": 0.738,
+            "f1": 0.7178,
+            "support": 710
+          },
+          "N3": {
+            "precision": 0.7719,
+            "recall": 0.7199,
+            "f1": 0.745,
+            "support": 282
+          },
+          "REM": {
+            "precision": 0.491,
+            "recall": 0.3645,
+            "f1": 0.4184,
+            "support": 299
+          }
+        },
+        "confusion_matrix": [
+          [
+            306,
+            149,
+            75,
+            7,
+            68
+          ],
+          [
+            2,
+            17,
+            13,
+            1,
+            13
+          ],
+          [
+            2,
+            100,
+            524,
+            52,
+            32
+          ],
+          [
+            0,
+            0,
+            79,
+            203,
+            0
+          ],
+          [
+            1,
+            130,
+            59,
+            0,
+            109
+          ]
+        ]
+      },
+      "recording": "1796457302246.pt",
+      "epochs": 1942,
+      "temperature": 1.006,
+      "validation_recording": "1740378992537.pt",
+      "train_recordings": [
+        "1774598405124.pt",
+        "1774608234169.pt",
+        "1774608460703.pt",
+        "1796300944803.pt",
+        "1796384832952.pt"
+      ],
+      "best_epoch": 14
+    }
+  ],
+  "config": {
+    "version": "temporal-v1",
+    "artifacts_dir": "artifacts",
+    "preprocess": {
+      "sample_rate": 1000,
+      "epoch_samples": 3000,
+      "bandpass_low": 0.5,
+      "bandpass_high": 50.0,
+      "filter_order": 4,
+      "model_rate": 250
+    },
+    "model": {
+      "embed_dim": 128,
+      "gru_hidden": 96,
+      "context_epochs": 15,
+      "dropout": 0.2,
+      "num_classes": 5
+    },
+    "train": {
+      "seed": 1337,
+      "batch_size": 64,
+      "max_epochs": 24,
+      "learning_rate": 0.001,
+      "weight_decay": 0.01,
+      "label_smoothing": 0.05,
+      "class_weighting": true,
+      "patience": 6,
+      "grad_clip": 1.0,
+      "num_threads": 8,
+      "time_shift_samples": 64,
+      "amplitude_scale": 0.1,
+      "noise_std": 0.05,
+      "train_stride": 2
+    },
+    "inference": {
+      "smoothing": true,
+      "temperature": true,
+      "batch_size": 128,
+      "seed": 1337
+    }
+  },
+  "aggregate": {
+    "epoch_metrics": {
+      "accuracy": 0.6904,
+      "balanced_accuracy": 0.5621,
+      "macro_f1": 0.5704,
+      "weighted_f1": 0.6789,
+      "cohen_kappa": 0.5622,
+      "support": 8163,
+      "per_class": {
+        "Wake": {
+          "precision": 0.8365,
+          "recall": 0.6754,
+          "f1": 0.7474,
+          "support": 2052
+        },
+        "N1": {
+          "precision": 0.2152,
+          "recall": 0.0451,
+          "f1": 0.0746,
+          "support": 377
+        },
+        "N2": {
+          "precision": 0.6764,
+          "recall": 0.8272,
+          "f1": 0.7442,
+          "support": 3240
+        },
+        "N3": {
+          "precision": 0.7548,
+          "recall": 0.6734,
+          "f1": 0.7118,
+          "support": 992
+        },
+        "REM": {
+          "precision": 0.5601,
+          "recall": 0.5892,
+          "f1": 0.5743,
+          "support": 1502
+        }
+      },
+      "confusion_matrix": [
+        [
+          1386,
+          19,
+          362,
+          31,
+          254
+        ],
+        [
+          54,
+          17,
+          129,
+          4,
+          173
+        ],
+        [
+          97,
+          15,
+          2680,
+          180,
+          268
+        ],
+        [
+          6,
+          0,
+          318,
+          668,
+          0
+        ],
+        [
+          114,
+          28,
+          473,
+          2,
+          885
+        ]
+      ]
+    },
+    "aasm_metrics": {
+      "accuracy": 0.5958,
+      "balanced_accuracy": 0.2753,
+      "macro_f1": 0.2797,
+      "weighted_f1": 0.5546,
+      "cohen_kappa": 0.1458,
+      "support": 819,
+      "per_class": {
+        "Wake": {
+          "precision": 0.5679,
+          "recall": 0.215,
+          "f1": 0.3119,
+          "support": 214
+        },
+        "N1": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 2
+        },
+        "N2": {
+          "precision": 0.6459,
+          "recall": 0.8433,
+          "f1": 0.7315,
+          "support": 504
+        },
+        "N3": {
+          "precision": 0.1667,
+          "recall": 0.1212,
+          "f1": 0.1404,
+          "support": 33
+        },
+        "REM": {
+          "precision": 0.2364,
+          "recall": 0.197,
+          "f1": 0.2149,
+          "support": 66
+        }
+      },
+      "confusion_matrix": [
+        [
+          46,
+          0,
+          156,
+          2,
+          10
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          30,
+          1,
+          425,
+          17,
+          31
+        ],
+        [
+          0,
+          0,
+          29,
+          4,
+          0
+        ],
+        [
+          4,
+          0,
+          48,
+          1,
+          13
+        ]
+      ]
+    },
+    "raw_epoch_metrics": {
+      "accuracy": 0.6503,
+      "balanced_accuracy": 0.6077,
+      "macro_f1": 0.5871,
+      "weighted_f1": 0.6775,
+      "cohen_kappa": 0.5421,
+      "support": 8163,
+      "per_class": {
+        "Wake": {
+          "precision": 0.8665,
+          "recall": 0.6452,
+          "f1": 0.7397,
+          "support": 2052
+        },
+        "N1": {
+          "precision": 0.0922,
+          "recall": 0.2679,
+          "f1": 0.1372,
+          "support": 377
+        },
+        "N2": {
+          "precision": 0.8127,
+          "recall": 0.6509,
+          "f1": 0.7229,
+          "support": 3240
+        },
+        "N3": {
+          "precision": 0.6769,
+          "recall": 0.8639,
+          "f1": 0.7591,
+          "support": 992
+        },
+        "REM": {
+          "precision": 0.5462,
+          "recall": 0.6105,
+          "f1": 0.5765,
+          "support": 1502
+        }
+      },
+      "confusion_matrix": [
+        [
+          1324,
+          340,
+          130,
+          48,
+          210
+        ],
+        [
+          36,
+          101,
+          63,
+          5,
+          172
+        ],
+        [
+          80,
+          318,
+          2109,
+          353,
+          380
+        ],
+        [
+          4,
+          9,
+          122,
+          857,
+          0
+        ],
+        [
+          84,
+          327,
+          171,
+          3,
+          917
+        ]
+      ]
+    },
+    "mean_epoch_macro_f1": 0.5679,
+    "std_epoch_macro_f1": 0.0657
+  }
+}

@@ -1,0 +1,41 @@
+version: temporal-v1
+artifacts_dir: artifacts
+
+preprocess:
+  sample_rate: 1000
+  epoch_samples: 3000
+  bandpass_low: 0.5
+  bandpass_high: 50.0
+  filter_order: 4
+  model_rate: 250
+
+model:
+  embed_dim: 128
+  gru_hidden: 96
+  context_epochs: 15
+  dropout: 0.2
+  num_classes: 5
+
+train:
+  seed: 1337
+  batch_size: 64
+  max_epochs: 30
+  learning_rate: 0.001
+  weight_decay: 0.01
+  label_smoothing: 0.05
+  class_weighting: true
+  patience: 6
+  grad_clip: 1.0
+  num_threads: 4
+  time_shift_samples: 64
+  amplitude_scale: 0.1
+  noise_std: 0.05
+  train_stride: 2
+
+inference:
+  # Raw argmax is the default. Set true (or ML_PREDICTION_MODE=smoothed) to
+  # enable Viterbi smoothing at serving time.
+  smoothing: false
+  temperature: true
+  batch_size: 128
+  seed: 1337

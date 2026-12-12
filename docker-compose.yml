@@ -8,20 +8,23 @@ services:
     ports:
       - "5173:80"
     depends_on:
-      backend:
+      backend-java:
         condition: service_healthy
       ml:
         condition: service_healthy
     restart: unless-stopped
 
+  # Legacy Node API, kept for comparison only: it cannot issue the tokens the ML
+  # service requires. Start it with `docker compose --profile legacy up --build`.
   backend:
+    profiles: ["legacy"]
     build:
       context: ./backend
     environment:
       MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/sleepdb}
-      PORT: ${PORT:-2000}
+      PORT: "2000"
     ports:
-      - "2000:2000"
+      - "${LEGACY_BACKEND_PORT:-2001}:2000"
     volumes:
       - ./backend/uploads:/app/uploads
     depends_on:
@@ -29,9 +32,73 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Spring Boot API used by the frontend.
+  backend-java:
+    build:
+      context: ./backend-java
+    environment:
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/sleepdb}
+      PORT: "2000"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-*}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}"
+      JWT_ISSUER: "${JWT_ISSUER:-sleepsense}"
+      JWT_TTL_SECONDS: "${JWT_TTL_SECONDS:-3600}"
+      JWT_CLOCK_SKEW_SECONDS: "${JWT_CLOCK_SKEW_SECONDS:-30}"
+      ANALYSIS_BACKFILL_ON_STARTUP: "${ANALYSIS_BACKFILL_ON_STARTUP:-true}"
+      MIGRATE_PLAINTEXT_PASSWORDS: "${MIGRATE_PLAINTEXT_PASSWORDS:-true}"
+      UPLOAD_DIR: /app/uploads
+      MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-64}"
+      UPLOAD_ALLOWED_EXTENSIONS: "${UPLOAD_ALLOWED_EXTENSIONS:-.sseeg,.npy,.edf}"
+      LEGACY_AUTH_REQUIRED: "${LEGACY_AUTH_REQUIRED:-true}"
+      TRUST_PROXY: "${TRUST_PROXY:-false}"
+      ML_API_URL: "${ML_API_URL:-http://ml:8000}"
+      ML_CONNECT_TIMEOUT_MS: "${ML_CONNECT_TIMEOUT_MS:-5000}"
+      ML_READ_TIMEOUT_MS: "${ML_READ_TIMEOUT_MS:-120000}"
+      ML_INTERNAL_TOKEN: "${ML_INTERNAL_TOKEN:-}"
+      ML_REQUIRE_READY: "${ML_REQUIRE_READY:-true}"
+      AUTH_RATE_LIMIT: "${AUTH_RATE_LIMIT:-10}"
+      UPLOAD_RATE_LIMIT: "${UPLOAD_RATE_LIMIT:-20}"
+    ports:
+      - "${JAVA_BACKEND_PORT:-2000}:2000"
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
   ml:
     build:
       context: ./ml
+    environment:
+      PORT: "8000"
+      ML_MODEL_VERSION: "${ML_MODEL_VERSION:-temporal-v1}"
+      ML_ARTIFACTS_DIR: /app/artifacts
+      ML_INFERENCE_BACKEND: "${ML_INFERENCE_BACKEND:-auto}"
+      ML_NUM_THREADS: "${ML_NUM_THREADS:-4}"
+      ML_MAX_UPLOAD_MB: "${ML_MAX_UPLOAD_MB:-64}"
+      ML_UPLOAD_ROOT: /app/uploads
+      ML_AUTH_MODE: "${ML_AUTH_MODE:-any}"
+      ML_INTERNAL_TOKEN: "${ML_INTERNAL_TOKEN:-}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}"
+      JWT_ISSUER: "${JWT_ISSUER:-sleepsense}"
+      ML_ALLOW_PATH_INPUT: "${ML_ALLOW_PATH_INPUT:-true}"
+      ML_TRUSTED_MODE: "false"
+      ML_ALLOW_LEGACY_PICKLE: "false"
+      ML_ALLOW_FALLBACK: "${ML_ALLOW_FALLBACK:-false}"
+      ML_ALLOWED_BACKENDS: "${ML_ALLOWED_BACKENDS:-onnx,torch}"
+      ML_REQUIRE_ARTIFACT_MANIFEST: "${ML_REQUIRE_ARTIFACT_MANIFEST:-true}"
+      ML_VERIFY_ARTIFACTS: "${ML_VERIFY_ARTIFACTS:-true}"
+      ML_RATE_LIMIT_PER_MINUTE: "${ML_RATE_LIMIT_PER_MINUTE:-30}"
+      ML_INFERENCE_TIMEOUT_SECONDS: "${ML_INFERENCE_TIMEOUT_SECONDS:-120}"
+      ML_MAX_CONCURRENT_REQUESTS: "${ML_MAX_CONCURRENT_REQUESTS:-1}"
+      ML_TRUST_PROXY: "${TRUST_PROXY:-false}"
     env_file:
       - path: ./ml/.env
         required: false
@@ -42,6 +109,12 @@ services:
     volumes:
       - ./backend/uploads:/app/uploads
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
 
   mongo:
     image: mongo:7

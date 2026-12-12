@@ -23,7 +23,8 @@ const corsOptions =
           .filter(Boolean),
       };
 app.use(cors(corsOptions));
-app.use(express.json());
+// A full night of stage predictions exceeds the 100 KB default.
+app.use(express.json({ limit: "1mb" }));
 
 app.use("/user", userRoutes);
 app.use("/files", fileRoutes);

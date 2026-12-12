@@ -1,13 +1,23 @@
 const File = require("../models/fileModel");
 const User = require("../models/userModel");
 
+const MAX_PREDICTIONS = 20000;
+
 // Create a file and insert it into the user's files array
 const createFile = async (req, res) => {
   try {
-    const { userId, path, report, sleepRating } = req.body;
+    const { userId, path, report, sleepRating, predictions = [] } = req.body;
 
     if (!userId || !path || !report) {
       return res.status(400).json({ message: "All fields are required" });
+    }
+
+    if (
+      !Array.isArray(predictions) ||
+      predictions.length > MAX_PREDICTIONS ||
+      !predictions.every((stage) => Number.isInteger(stage) && stage >= 0 && stage <= 4)
+    ) {
+      return res.status(400).json({ message: "Invalid predictions" });
     }
 
     // Check if user exists
@@ -17,7 +27,7 @@ const createFile = async (req, res) => {
     }
 
     // Create new file
-    const newFile = new File({ path, report, sleepRating });
+    const newFile = new File({ path, report, sleepRating, predictions });
     await newFile.save();
 
     // Add file to user's files array
@@ -47,6 +57,11 @@ const deleteFile = async (req, res) => {
     const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({ message: "User not found" });
+    }
+
+    // Only the owner may delete a recording
+    if (!user.files.some((id) => id.toString() === fileId)) {
+      return res.status(404).json({ message: "File not found" });
     }
 
     // Find file

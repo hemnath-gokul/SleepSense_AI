@@ -1,0 +1,20 @@
+{
+  "active_version": "temporal-v1",
+  "artifacts": {
+    "temporal-v1.json": {
+      "sha256": "9a388bde993d88c58c5f4d32c25127be2acd21fe20dcdd167dce8cc4175e3efa",
+      "size": 12454
+    },
+    "temporal-v1.onnx": {
+      "sha256": "fa21e3a736ba7e91f9fdc8a78f36da504235732b1f71cdd147cb2fede19b4a9f",
+      "size": 868057
+    },
+    "temporal-v1.pt": {
+      "sha256": "090b36565f4836e7525a5a36c36ee25c451fd828403baa58520098bd042db29a",
+      "size": 875491
+    }
+  },
+  "metadata": "temporal-v1.json",
+  "schema_version": 2,
+  "updated_at": "2026-12-11T08:03:45+00:00"
+}

@@ -1,0 +1,104 @@
+server:
+  port: ${PORT:2000}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: sleepsense-api
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017/sleepdb}
+      auto-index-creation: true
+  servlet:
+    multipart:
+      max-file-size: ${MAX_UPLOAD_MB:64}MB
+      max-request-size: ${MAX_UPLOAD_MB:64}MB
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+  health:
+    mongo:
+      enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+
+app:
+  cors:
+    allowed-origins: ${ALLOWED_ORIGINS:*}
+  uploads:
+    dir: ${UPLOAD_DIR:uploads}
+    max-size-mb: ${MAX_UPLOAD_MB:64}
+    allowed-extensions: ${UPLOAD_ALLOWED_EXTENSIONS:.sseeg,.npy,.edf,.pt}
+    public-read: ${UPLOAD_PUBLIC_READ:true}
+  security:
+    jwt-secret: ${JWT_SECRET:}
+    migrate-plaintext-passwords: ${MIGRATE_PLAINTEXT_PASSWORDS:false}
+    legacy-auth-required: ${LEGACY_AUTH_REQUIRED:false}
+    require-strong-secret: ${REQUIRE_STRONG_JWT_SECRET:false}
+  jwt:
+    issuer: ${JWT_ISSUER:sleepsense}
+    ttl-seconds: ${JWT_TTL_SECONDS:3600}
+    clock-skew-seconds: ${JWT_CLOCK_SKEW_SECONDS:30}
+  analysis:
+    backfill-on-startup: ${ANALYSIS_BACKFILL_ON_STARTUP:true}
+  rate-limit:
+    auth-capacity: ${AUTH_RATE_LIMIT:10}
+    auth-refill-minutes: 1
+    upload-capacity: ${UPLOAD_RATE_LIMIT:20}
+    trust-proxy: ${TRUST_PROXY:false}
+  ml:
+    base-url: ${ML_API_URL:http://localhost:8000}
+    connect-timeout-ms: ${ML_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${ML_READ_TIMEOUT_MS:120000}
+    internal-token: ${ML_INTERNAL_TOKEN:}
+    require-ready: ${ML_REQUIRE_READY:false}
+
+resilience4j:
+  retry:
+    instances:
+      ml:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - org.springframework.web.client.ResourceAccessException
+          - com.sleepsense.analysis.ml.MlServerException
+  circuitbreaker:
+    instances:
+      ml:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+        ignore-exceptions:
+          - com.sleepsense.analysis.ml.MlRequestException
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
+  level:
+    root: INFO
+    com.sleepsense: INFO

@@ -1,0 +1,4 @@
+logging:
+  level:
+    com.sleepsense: DEBUG
+    org.springframework.data.mongodb.core.MongoTemplate: DEBUG
