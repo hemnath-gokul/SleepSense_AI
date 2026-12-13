@@ -102,6 +102,13 @@ export interface DeleteFilePayload {
   fileId: string;
 }
 
+/** A hidden recording that still has data to remove. */
+export interface UnfinishedDeletion {
+  id: string;
+  createdAt: string;
+  deletionRequestedAt: string;
+}
+
 export interface AnalysisSession {
   recordingId?: string;
   fileName: string;

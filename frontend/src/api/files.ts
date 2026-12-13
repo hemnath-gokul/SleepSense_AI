@@ -3,6 +3,7 @@ import type {
   CreateFilePayload,
   CreateFileResponse,
   DeleteFilePayload,
+  UnfinishedDeletion,
   UploadFileResponse,
 } from "../types";
 
@@ -38,6 +39,15 @@ export const createRecordingFile = async (
   const { data } = await backendClient.post<CreateFileResponse>(
     "/files/create",
     payload
+  );
+  return data;
+};
+
+export const fetchUnfinishedDeletions = async (): Promise<
+  UnfinishedDeletion[]
+> => {
+  const { data } = await backendClient.get<UnfinishedDeletion[]>(
+    "/api/v1/recordings/unfinished-deletions"
   );
   return data;
 };

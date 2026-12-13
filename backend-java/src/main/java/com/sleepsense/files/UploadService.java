@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.channels.Channels;
 import java.nio.channels.SeekableByteChannel;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -43,6 +44,9 @@ public class UploadService {
      */
     private static final Pattern STORAGE_KEY = Pattern.compile(
             "(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9]{13})(\\.[A-Za-z0-9]{1,10})?");
+
+    private static final int DELETE_ATTEMPTS = 5;
+    private static final long DELETE_RETRY_MILLIS = 20;
 
     private final Path uploadDirectory;
     private final EegUploadValidator validator;
@@ -144,6 +148,30 @@ public class UploadService {
             throw new IOException("Not a stored recording name");
         }
         Path target = uploadDirectory.toRealPath().resolve(storageKey);
+        for (int attempt = 1; ; attempt++) {
+            try {
+                deleteRegularFile(target);
+                return;
+            } catch (AccessDeniedException error) {
+                // Windows also says this while another request is deleting the same file.
+                if (attempt == DELETE_ATTEMPTS) {
+                    throw error;
+                }
+                pause(error);
+            }
+        }
+    }
+
+    private static void pause(AccessDeniedException error) throws AccessDeniedException {
+        try {
+            Thread.sleep(DELETE_RETRY_MILLIS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw error;
+        }
+    }
+
+    private static void deleteRegularFile(Path target) throws IOException {
         try {
             if (!Files.readAttributes(target, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isRegularFile()) {
                 throw new IOException("Not a regular file");

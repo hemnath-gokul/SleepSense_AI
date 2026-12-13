@@ -56,6 +56,12 @@ public interface FileRepository extends MongoRepository<FileDocument, ObjectId> 
     @Query("{ '_id': ?0, 'ownerId': ?1, 'status': 'DELETING', 'deletionRequestedAt': { '$ne': null } }")
     Optional<FileDocument> findStartedDeletion(ObjectId id, ObjectId ownerId);
 
+    /** Deletions the owner asked for; expired uploads are removed without asking, so they are left out. */
+    @Query(value = "{ 'ownerId': ?0, 'status': 'DELETING', 'deletionRequestedAt': { '$ne': null }, "
+            + "'expiredUpload': { '$ne': true } }",
+            fields = "{ 'createdAt': 1, 'deletionRequestedAt': 1 }", sort = "{ 'deletionRequestedAt': 1, '_id': 1 }")
+    List<FileDocument> findUnfinishedDeletions(ObjectId ownerId);
+
     @Query(value = "{ 'status': 'DELETING', 'deletionRequestedAt': { '$ne': null }, "
             + "'deletionAttempts': { '$lt': ?0 }, 'updatedAt': { '$lt': ?1 } }", sort = "{ 'updatedAt': 1 }")
     List<FileDocument> findInterruptedDeletions(int maxAttempts, Instant quietSince, Pageable limit);

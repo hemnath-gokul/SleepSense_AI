@@ -29,9 +29,11 @@ import {
   useDeleteRecording,
   useUserRecordings,
 } from "../../hooks/useUserRecordings";
+import { deletionFailure } from "../../utils/deletion";
 import { downloadErrorMessage, saveBlob } from "../../utils/download";
 import { extractFileName, parseSleepRating } from "../../utils/sleepStages";
 import { cn } from "../../utils/cn";
+import { UnfinishedDeletions } from "./UnfinishedDeletions";
 
 const PAGE_SIZE = 10;
 
@@ -87,13 +89,10 @@ const RecordingsPage = () => {
         description: `${fileName} was removed from your workspace.`,
       });
     } catch (err) {
-      const started = isAxiosError(err) && err.response?.status === 503;
+      setConfirmDeleteId(null);
       toast({
         variant: "error",
-        title: started ? "Deletion not finished" : "Delete failed",
-        description: started
-          ? "The recording is hidden, but some of its data is not deleted yet."
-          : "Could not delete the selected recording.",
+        ...deletionFailure(isAxiosError(err) ? err.response?.status : 0),
       });
     }
   };
@@ -176,6 +175,8 @@ const RecordingsPage = () => {
           onRetry={() => refetch()}
         />
       )}
+
+      {!error && <UnfinishedDeletions />}
 
       {isLoading ? (
         <Card>

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assumptions.abort;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -24,6 +25,8 @@ import com.sleepsense.common.error.ApiException;
 import com.sleepsense.support.SampleRecording;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -156,6 +159,41 @@ class UploadServiceTest {
         Files.delete(uploads);
 
         assertThrows(IOException.class, () -> service.delete(UUID.randomUUID() + ".npy"));
+    }
+
+    @Test
+    void simultaneousDeletesOfOneFileAllSucceed() throws Exception {
+        var pool = Executors.newFixedThreadPool(4);
+        try {
+            for (int round = 0; round < 1000; round++) {
+                String key = UUID.randomUUID() + ".npy";
+                Files.writeString(uploads.resolve(key), "synthetic");
+                Callable<Void> delete = () -> {
+                    service.delete(key);
+                    return null;
+                };
+                for (var result : pool.invokeAll(List.of(delete, delete, delete, delete))) {
+                    result.get();
+                }
+                assertFalse(Files.exists(uploads.resolve(key)));
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void aFileThatCannotBeDeletedIsStillReported() throws Exception {
+        String key = UUID.randomUUID() + ".npy";
+        Path file = Files.writeString(uploads.resolve(key), "synthetic");
+        Files.setAttribute(file, "dos:readonly", true);
+        try {
+            assertThrows(AccessDeniedException.class, () -> service.delete(key));
+            assertTrue(Files.exists(file));
+        } finally {
+            Files.setAttribute(file, "dos:readonly", false);
+        }
     }
 
     @Test

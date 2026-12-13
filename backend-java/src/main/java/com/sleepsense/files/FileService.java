@@ -12,6 +12,7 @@ import com.sleepsense.files.dto.CreateFileRequest;
 import com.sleepsense.files.dto.CreateFileResponse;
 import com.sleepsense.files.dto.DeleteFileRequest;
 import com.sleepsense.files.dto.FileResponse;
+import com.sleepsense.files.dto.UnfinishedDeletionResponse;
 import com.sleepsense.files.dto.UploadResponse;
 import com.sleepsense.user.UserRepository;
 import org.bson.types.ObjectId;
@@ -108,6 +109,13 @@ public class FileService {
         return files.findAllByOwnerIdAndStatusOrderByCreatedAtAscIdAsc(ownerId, RecordingStatus.ACTIVE)
                 .stream()
                 .map(FileResponse::from)
+                .toList();
+    }
+
+    /** Deletions the caller started that have not removed everything yet. */
+    public List<UnfinishedDeletionResponse> unfinishedDeletionsFor(ObjectId ownerId) {
+        return files.findUnfinishedDeletions(ownerId).stream()
+                .map(UnfinishedDeletionResponse::from)
                 .toList();
     }
 

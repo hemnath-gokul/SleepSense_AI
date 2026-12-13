@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -110,7 +111,7 @@ class RecordingOwnershipIntegrationTest {
                     .andExpect(status().isUnauthorized());
         }
         for (String route : List.of("/uploads/any.npy", "/api/v1/analyses", "/api/v1/analyses/" + id,
-                "/api/v1/recordings/" + id + "/file")) {
+                "/api/v1/recordings/" + id + "/file", "/api/v1/recordings/unfinished-deletions")) {
             mvc.perform(get(route)).andExpect(status().isUnauthorized());
         }
         mvc.perform(get("/health")).andExpect(status().isOk());
@@ -306,6 +307,36 @@ class RecordingOwnershipIntegrationTest {
             mvc.perform(get("/uploads/" + key).header("Authorization", account.bearer()))
                     .andExpect(status().isNotFound());
         }
+    }
+
+    @Test
+    void unfinishedDeletionsAreListedForTheirOwnerUntilRetried() throws Exception {
+        String unfinished = save(alice, upload(alice));
+        String expired = save(alice, upload(alice));
+        String saved = save(alice, upload(alice));
+        Instant asked = Instant.parse("2026-01-02T03:04:05Z");
+        files.markDeleting(new ObjectId(unfinished), new ObjectId(alice.id()), asked);
+        files.markDeleting(new ObjectId(expired), new ObjectId(alice.id()), asked);
+        mongo.getCollection("files").updateOne(new Document("_id", new ObjectId(expired)),
+                new Document("$set", new Document("expiredUpload", true)));
+
+        unfinishedDeletions(alice).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].length()").value(3))
+                .andExpect(jsonPath("$[0].id").value(unfinished))
+                .andExpect(jsonPath("$[0].createdAt").exists())
+                .andExpect(jsonPath("$[0].deletionRequestedAt").value("2026-01-02T03:04:05Z"));
+        unfinishedDeletions(bob).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+
+        ask(alice, "/files/delete", Map.of("fileId", unfinished)).andExpect(status().isOk());
+
+        unfinishedDeletions(alice).andExpect(jsonPath("$.length()").value(0));
+        assertEquals(List.of(saved), recordingsOf(alice));
+    }
+
+    private ResultActions unfinishedDeletions(Account account) throws Exception {
+        return mvc.perform(get("/api/v1/recordings/unfinished-deletions").header("Authorization", account.bearer()));
     }
 
     @Test

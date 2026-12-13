@@ -140,6 +140,10 @@ user's reference and, last, the record. Every step can be repeated.
 | `409` | Another record or user refers to it, or its path is outside `UPLOAD_DIR`. Nothing is removed |
 | `503` | Hidden, but a step failed. Send the request again |
 
+`GET /api/v1/recordings/unfinished-deletions` lists the caller's deletions that
+are still running or stopped after a `503`, so the app can offer a retry. It
+returns only `id`, `createdAt` and `deletionRequestedAt`.
+
 With `DELETION_RECOVERY_ENABLED=true`, a job retries interrupted deletions every
 10 minutes: up to 50 recordings per run and 5 attempts each. It only touches
 deletions that an owner or the cleanup below started. After 5 attempts it logs an error and leaves the
@@ -524,6 +528,7 @@ com.sleepsense
 - [x] `GET /api/v1/analyses?page=&size=` (paginated, owner-scoped)
 - [x] `GET /api/v1/analyses/{id}` (owner-scoped)
 - [x] `GET /api/v1/recordings/{id}/file` (owner-scoped download)
+- [x] `GET /api/v1/recordings/unfinished-deletions` (owner-scoped)
 - [x] `POST /api/v1/analyses` (multipart ingest through the ML service)
 - [x] Idempotent `files → analyses` backfill (lazy + optional startup scan)
 - [x] Method-level authorization and OpenAPI security scheme

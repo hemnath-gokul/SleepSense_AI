@@ -1,8 +1,10 @@
 package com.sleepsense.files;
 
 import java.security.Principal;
+import java.util.List;
 
 import com.sleepsense.common.web.CurrentUser;
+import com.sleepsense.files.dto.UnfinishedDeletionResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,6 +30,14 @@ public class RecordingController {
 
     public RecordingController(FileService fileService) {
         this.fileService = fileService;
+    }
+
+    @GetMapping("/unfinished-deletions")
+    @Operation(summary = "List the caller's deletions that have not finished; send /files/delete again for each")
+    public ResponseEntity<List<UnfinishedDeletionResponse>> unfinishedDeletions(Principal principal) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(fileService.unfinishedDeletionsFor(CurrentUser.id(principal)));
     }
 
     @GetMapping("/{id}/file")

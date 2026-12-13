@@ -1,12 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getUserProfile } from "../api/auth";
-import { deleteRecordingFile } from "../api/files";
+import { deleteRecordingFile, fetchUnfinishedDeletions } from "../api/files";
 import { getStoredUser } from "../utils/auth";
 import { reportForDisplay } from "../utils/reportSafety";
 import type { RecordingFile } from "../types";
 
 export const userRecordingsQueryKey = (userId?: string) =>
   ["user-recordings", userId] as const;
+
+const unfinishedDeletionsQueryKey = (userId?: string) =>
+  ["unfinished-deletions", userId] as const;
+
+export const useUnfinishedDeletions = () => {
+  const userId = getStoredUser()?._id;
+  return useQuery({
+    queryKey: unfinishedDeletionsQueryKey(userId),
+    queryFn: fetchUnfinishedDeletions,
+    enabled: Boolean(userId),
+  });
+};
 
 export const useUserRecordings = () => {
   const user = getStoredUser();
@@ -54,6 +66,9 @@ export const useDeleteRecording = () => {
     onSettled: () => {
       queryClient.invalidateQueries({
         queryKey: userRecordingsQueryKey(user?._id),
+      });
+      queryClient.invalidateQueries({
+        queryKey: unfinishedDeletionsQueryKey(user?._id),
       });
     },
   });
