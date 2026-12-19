@@ -1,0 +1,15 @@
+server:
+  forward-headers-strategy: framework
+
+app:
+  uploads:
+    allowed-extensions: ${UPLOAD_ALLOWED_EXTENSIONS:.sseeg,.npy,.edf}
+  security:
+    require-strong-secret: true
+  ml:
+    require-ready: true
+
+logging:
+  level:
+    root: WARN
+    com.sleepsense: INFO

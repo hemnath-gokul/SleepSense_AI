@@ -1,0 +1,311 @@
+{
+  "generated_at": "2026-12-11T08:06:08+00:00",
+  "uploads_dir": "backend/uploads",
+  "recording_files": 9,
+  "unique_recordings": 7,
+  "unique_epochs": 8163,
+  "unique_duration_hours": 6.8,
+  "exact_duplicate_groups": {
+    "673e6cf5f11dda1a10f7019742e20bffb4b99c15b718b1a89123a4b5740a3409": [
+      "1796300944803.pt",
+      "1796371949182.pt",
+      "1796385299095.pt"
+    ]
+  },
+  "stage_counts": {
+    "Wake": 2052,
+    "N1": 377,
+    "N2": 3240,
+    "N3": 992,
+    "REM": 1502
+  },
+  "stage_percentages": {
+    "Wake": 25.14,
+    "N1": 4.62,
+    "N2": 39.69,
+    "N3": 12.15,
+    "REM": 18.4
+  },
+  "files": [
+    {
+      "file": "1740378992537.pt",
+      "sha256": "1241dd51e0a0769ebc0df08e85cb29f0cb506b390b3851b0311295cbde6dd727",
+      "bytes": 10571695,
+      "trials": 591,
+      "sample_shape": [
+        591,
+        3000,
+        1
+      ],
+      "labels_shape": [
+        591
+      ],
+      "sample_dtype": "float32",
+      "label_dtype": "int32",
+      "label_counts": {
+        "Wake": 112,
+        "N1": 35,
+        "N2": 187,
+        "N3": 155,
+        "REM": 102
+      },
+      "duration_minutes": 29.55,
+      "amplitude": {
+        "min": -208.0,
+        "max": 189.7538,
+        "mean": 0.4688,
+        "std": 24.2874
+      },
+      "problems": []
+    },
+    {
+      "file": "1774598405124.pt",
+      "sha256": "cf4aff736e716a3c21716145035caf4fccab351e5066ae53de15fff6505d001e",
+      "bytes": 12373807,
+      "trials": 687,
+      "sample_shape": [
+        687,
+        3000,
+        1
+      ],
+      "labels_shape": [
+        687
+      ],
+      "sample_dtype": "float32",
+      "label_dtype": "int32",
+      "label_counts": {
+        "Wake": 96,
+        "N1": 60,
+        "N2": 367,
+        "N3": 60,
+        "REM": 104
+      },
+      "duration_minutes": 34.35,
+      "amplitude": {
+        "min": -180.1875,
+        "max": 184.7707,
+        "mean": -0.6634,
+        "std": 18.1353
+      },
+      "problems": []
+    },
+    {
+      "file": "1774608234169.pt",
+      "sha256": "be58f4ac0cda2dbb900079b523b515476e9e50b0c048c7346ea26117100f38ce",
+      "bytes": 34011823,
+      "trials": 1899,
+      "sample_shape": [
+        1899,
+        3000,
+        1
+      ],
+      "labels_shape": [
+        1899
+      ],
+      "sample_dtype": "float32",
+      "label_dtype": "int32",
+      "label_counts": {
+        "Wake": 685,
+        "N1": 62,
+        "N2": 554,
+        "N3": 248,
+        "REM": 350
+      },
+      "duration_minutes": 94.95,
+      "amplitude": {
+        "min": -192.0,
+        "max": 187.4051,
+        "mean": 0.1385,
+        "std": 20.9289
+      },
+      "problems": []
+    },
+    {
+      "file": "1774608460703.pt",
+      "sha256": "a58bf065cfc3380ace05090e192d69de453700ad5b6bc0a6f6cde887b29ae897",
+      "bytes": 9268207,
+      "trials": 519,
+      "sample_shape": [
+        519,
+        3000,
+        1
+      ],
+      "labels_shape": [
+        519
+      ],
+      "sample_dtype": "float32",
+      "label_dtype": "int32",
+      "label_counts": {
+        "Wake": 76,
+        "N1": 9,
+        "N2": 269,
+        "N3": 72,
+        "REM": 93
+      },
+      "duration_minutes": 25.95,
+      "amplitude": {
+        "min": -182.8662,
+        "max": 181.5055,
+        "mean": -0.6033,
+        "std": 26.7536
+      },
+      "problems": []
+    },
+    {
+      "file": "1796300944803.pt",
+      "sha256": "673e6cf5f11dda1a10f7019742e20bffb4b99c15b718b1a89123a4b5740a3409",
+      "bytes": 10034287,
+      "trials": 559,
+      "sample_shape": [
+        559,
+        3000,
+        1
+      ],
+      "labels_shape": [
+        559
+      ],
+      "sample_dtype": "float32",
+      "label_dtype": "int32",
+      "label_counts": {
+        "Wake": 83,
+        "N1": 32,
+        "N2": 266,
+        "N3": 56,
+        "REM": 122
+      },
+      "duration_minutes": 27.95,
+      "amplitude": {
+        "min": -170.3812,
+        "max": 158.3846,
+        "mean": 0.5066,
+        "std": 19.4519
+      },
+      "problems": []
+    },
+    {
+      "file": "1796371949182.pt",
+      "sha256": "673e6cf5f11dda1a10f7019742e20bffb4b99c15b718b1a89123a4b5740a3409",
+      "bytes": 10034287,
+      "trials": 559,
+      "sample_shape": [
+        559,
+        3000,
+        1
+      ],
+      "labels_shape": [
+        559
+      ],
+      "sample_dtype": "float32",
+      "label_dtype": "int32",
+      "label_counts": {
+        "Wake": 83,
+        "N1": 32,
+        "N2": 266,
+        "N3": 56,
+        "REM": 122
+      },
+      "duration_minutes": 27.95,
+      "amplitude": {
+        "min": -170.3812,
+        "max": 158.3846,
+        "mean": 0.5066,
+        "std": 19.4519
+      },
+      "problems": []
+    },
+    {
+      "file": "1796384832952.pt",
+      "sha256": "55bf09070770aa051ba81b8326e2a2d0b7d6ab7065507514c598eed2dcb69d45",
+      "bytes": 35276655,
+      "trials": 1966,
+      "sample_shape": [
+        1966,
+        3000,
+        1
+      ],
+      "labels_shape": [
+        1966
+      ],
+      "sample_dtype": "float32",
+      "label_dtype": "int32",
+      "label_counts": {
+        "Wake": 395,
+        "N1": 133,
+        "N2": 887,
+        "N3": 119,
+        "REM": 432
+      },
+      "duration_minutes": 98.3,
+      "amplitude": {
+        "min": -199.0,
+        "max": 199.3179,
+        "mean": -0.1794,
+        "std": 18.0454
+      },
+      "problems": []
+    },
+    {
+      "file": "1796385299095.pt",
+      "sha256": "673e6cf5f11dda1a10f7019742e20bffb4b99c15b718b1a89123a4b5740a3409",
+      "bytes": 10034287,
+      "trials": 559,
+      "sample_shape": [
+        559,
+        3000,
+        1
+      ],
+      "labels_shape": [
+        559
+      ],
+      "sample_dtype": "float32",
+      "label_dtype": "int32",
+      "label_counts": {
+        "Wake": 83,
+        "N1": 32,
+        "N2": 266,
+        "N3": 56,
+        "REM": 122
+      },
+      "duration_minutes": 27.95,
+      "amplitude": {
+        "min": -170.3812,
+        "max": 158.3846,
+        "mean": 0.5066,
+        "std": 19.4519
+      },
+      "problems": []
+    },
+    {
+      "file": "1796457302246.pt",
+      "sha256": "d685845d82a8a531f7d197f5c2f331d3a7495fb4852db0e5ba1281ba8ad42422",
+      "bytes": 34842095,
+      "trials": 1942,
+      "sample_shape": [
+        1942,
+        3000,
+        1
+      ],
+      "labels_shape": [
+        1942
+      ],
+      "sample_dtype": "float32",
+      "label_dtype": "int32",
+      "label_counts": {
+        "Wake": 605,
+        "N1": 46,
+        "N2": 710,
+        "N3": 282,
+        "REM": 299
+      },
+      "duration_minutes": 97.1,
+      "amplitude": {
+        "min": -188.0,
+        "max": 189.0,
+        "mean": 0.1182,
+        "std": 21.6559
+      },
+      "problems": []
+    }
+  ],
+  "issues": []
+}

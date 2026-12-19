@@ -5,5 +5,13 @@ __pycache__
 *.py[cod]
 .env*
 .git
-*.pth
-!cnn_lstm_model_weights.pth
+runs
+audit
+tests
+tools
+pytest.ini
+requirements-train.txt
+*.pt
+!artifacts/*.pt
+*.onnx
+!artifacts/*.onnx

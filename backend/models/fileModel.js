@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { reportForDisplay } = require("../utils/reportSafety");
 
 const fileSchema = new mongoose.Schema(
   {
@@ -17,6 +18,14 @@ const fileSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+// Every API response serializes through here; the stored report is unchanged.
+fileSchema.set("toJSON", {
+  transform: (_doc, ret) => {
+    if ("report" in ret) ret.report = reportForDisplay(ret.report);
+    return ret;
+  },
+});
 
 const File = mongoose.model("File", fileSchema);
 module.exports = File;

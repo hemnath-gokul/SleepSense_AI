@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+
+# Authenticated workspace routes should not be indexed.
+Disallow: /dashboard
+Disallow: /upload
+Disallow: /analysis
+Disallow: /recordings
+Disallow: /reports
+Disallow: /settings

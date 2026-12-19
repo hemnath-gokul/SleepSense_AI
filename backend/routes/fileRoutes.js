@@ -1,9 +1,8 @@
 const express = require("express");
-const { createFile, deleteFile } = require("../controllers/fileController");
+const retired = require("../utils/retired");
 
 const router = express.Router();
 
-router.post("/create", createFile);
-router.post("/delete", deleteFile);
+router.use(retired);
 
 module.exports = router;

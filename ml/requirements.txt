@@ -1,11 +1,14 @@
+# Runtime dependencies for the SleepSense inference API and its tests.
+# Torch is intentionally not listed: the service prefers ONNX CPU inference
+# and only needs torch for the legacy .pth fallback (see requirements-train.txt).
 fastapi
 uvicorn
-torch
 numpy
 scipy
-PyWavelets
-scikit-learn
-google-generativeai
 pydantic
-python-dotenv
 python-multipart
+onnxruntime
+PyYAML
+python-dotenv
+PyJWT
+google-generativeai

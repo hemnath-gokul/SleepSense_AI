@@ -1,0 +1,9 @@
+# Training, export, and test dependencies.
+# Install with torch CPU first so pip does not pull the CUDA runtime:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch
+#   pip install -r requirements-train.txt
+-r requirements.txt
+torch
+onnx
+pytest>=8,<9
+httpx
