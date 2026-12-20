@@ -23,7 +23,8 @@ COPY sleepsense ./sleepsense
 COPY configs ./configs
 COPY cnn_lstm_model_weights.pth ./
 COPY artifacts ./artifacts
-
+# Fetch and verify the exact demo model bytes from the public release.
+RUN python -c "from pathlib import Path; from sleepsense.artifacts import download_artifact, verify_directory; base = 'https://github.com/hemnath-gokul/SleepSense_AI/releases/download/temporal-v1-demo/'; names = ('temporal-v1.json', 'temporal-v1.onnx', 'temporal-v1.pt'); [download_artifact(n, base + n, Path('artifacts') / n) for n in names]; verify_directory(Path('artifacts'))"
 RUN useradd --create-home --uid 10001 app \
     && chown -R app:app /app
 USER app
