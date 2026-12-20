@@ -26,6 +26,7 @@ public class MlClient {
     private static final String RETRY = "ml";
 
     private final RestClient restClient;
+    @org.springframework.beans.factory.annotation.Value("${ML_UPLOAD_INPUT:false}") private boolean uploadInput;
 
     public MlClient(RestClient mlRestClient) {
         this.restClient = mlRestClient;
@@ -98,6 +99,7 @@ public class MlClient {
     }
 
     private MlPredictResponse predictPage(String filePath, int page, int pageSize) {
+        if (uploadInput) return predictUploadPage(filePath, page, pageSize);
         return restClient.post()
                 .uri(uriBuilder -> uriBuilder
                         .path("/predict")
@@ -107,6 +109,17 @@ public class MlClient {
                 .body(new PredictRequest(filePath))
                 .retrieve()
                 .body(MlPredictResponse.class);
+    }
+
+    private MLPredictResponse predictUploadPage(String filePath, int page, int pageSize) {
+        var body = new org.springframework.http.client.MultipartBodyBuilder();
+        body.part("file", new org.springframework.core.io.FileSystemResource(filePath));
+        return restClient.post()
+            .uri(uriBuilder -> uriBuilder.path("/predict-upload").queryParam("page", page).queryParam("page_size", pageSize).build())
+            .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
+            .body(body.build())
+            .retrieve()
+            .body(MLPredictResponse.class);
     }
 
     private record PredictRequest(@JsonProperty("file_path") String filePath) {
