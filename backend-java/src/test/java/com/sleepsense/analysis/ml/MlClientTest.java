@@ -154,4 +154,16 @@ class MlClientTest {
 
         assertThrows(ResourceAccessException.class, client::health);
     }
+
+    @Test
+    void uploadsInputForEachPage(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        var file = java.nio.file.Files.writeString(dir.resolve("night.npy"), "demo-data");
+        org.springframework.test.util.ReflectionTestUtils.setField(client, "uploadInput", true);
+        server.stubFor(post(urlPathEqualTo("/predict-upload")).withQueryParam("page", equalTo("1")).willReturn(okJson("{\"predictions\":[0,2],\"total_trials\":3}")));
+        server.stubFor(post(urlPathEqualTo("/predict-upload")).withQueryParam("page", equalTo("2")).willReturn(okJson("{\"predictions\":[4],\"total_trials\":3}")));
+        assertEquals(List.of(0, 2, 4), client.predictAll(file.toString()));
+        server.verify(2, postRequestedFor(urlPathEqualTo("/predict-upload")).withHeader("Content-Type", com.github.tomakehurst.wiremock.client.WireMock.matching("multipart/form-data.*")).withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("demo-data")).withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.containing("filename=\"night.npy\"")));
+        server.verify(1, postRequestedFor(urlPathEqualTo("/predict-upload")).withQueryParam("page", equalTo("1")).withQueryParam("page_size", equalTo("2000")));
+        server.verify(1, postRequestedFor(urlPathEqualTo("/predict-upload")).withQueryParam("page", equalTo("2")).withQueryParam("page_size", equalTo("2000")));
+    }
 }
