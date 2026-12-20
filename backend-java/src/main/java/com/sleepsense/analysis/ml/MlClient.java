@@ -111,7 +111,7 @@ public class MlClient {
                 .body(MlPredictResponse.class);
     }
 
-    private MLPredictResponse predictUploadPage(String filePath, int page, int pageSize) {
+    private MlPredictResponse predictUploadPage(String filePath, int page, int pageSize) {
         var body = new org.springframework.http.client.MultipartBodyBuilder();
         body.part("file", new org.springframework.core.io.FileSystemResource(filePath));
         return restClient.post()
@@ -119,7 +119,7 @@ public class MlClient {
             .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
             .body(body.build())
             .retrieve()
-            .body(MLPredictResponse.class);
+            .body(MlPredictResponse.class);
     }
 
     private record PredictRequest(@JsonProperty("file_path") String filePath) {
