@@ -112,12 +112,12 @@ public class MlClient {
     }
 
     private MlPredictResponse predictUploadPage(String filePath, int page, int pageSize) {
-        var body = new org.springframework.http.client.MultipartBodyBuilder();
-        body.part("file", new org.springframework.core.io.FileSystemResource(filePath));
+        var body = new org.springframework.util.LinkedMultiValueMap<String, Object>();
+        body.add("file", new org.springframework.core.io.FileSystemResource(filePath));
         return restClient.post()
             .uri(uriBuilder -> uriBuilder.path("/predict-upload").queryParam("page", page).queryParam("page_size", pageSize).build())
             .contentType(org.springframework.http.MediaType.MULTIPART_FORM_DATA)
-            .body(body.build())
+            .body(body)
             .retrieve()
             .body(MlPredictResponse.class);
     }
